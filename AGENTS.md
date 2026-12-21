@@ -48,6 +48,6 @@ Native PNG sharing in `src/features/sharing/shareActivity.ts` passes `{ files: [
 
 ## Workflow
 
-- Work on a feature branch and open a PR to `main`; merging to `main` runs CI and deploys (migrations → Edge Functions → GitHub Pages).
+- Work on a feature branch and open a PR to `main`; merging to `main` runs CI and deploys (migrations → Edge Functions → GitHub Pages). When a branch is done and checks pass, push it and open the PR without asking. Merging and deploying still wait for the maintainer.
 - Deploy only when the maintainer explicitly asks. After deploying, verify the production URL (fetch the HTML, then the referenced `assets/index-*.js`), not just the local build. Clean up any smoke-test data.
 - Report security issues privately per [SECURITY.md](SECURITY.md); never describe unfixed vulnerabilities in public files, commits, or PRs.
