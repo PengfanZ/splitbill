@@ -103,6 +103,14 @@ function hashText(text: string) {
 }
 
 /**
+ * Orders people for receiving a leftover cent: by a hash of the seed and their ID, then by ID. A different
+ * seed gives a different order, and the same seed gives the same order whatever order the people are in.
+ */
+export function byExtraCentOrder(seed: string) {
+  return (a: { id: string }, b: { id: string }) => hashText(`${seed}:${a.id}`) - hashText(`${seed}:${b.id}`) || a.id.localeCompare(b.id)
+}
+
+/**
  * Splits an amount equally to the cent. When cents are left over, they go one each to people picked by
  * hashing the expense ID, so a different few pay the extra cent on each expense, and the same expense
  * always picks the same people whatever order its members are in.
@@ -111,11 +119,7 @@ export function createEqualShares(members: Member[], amount: number, expenseId: 
   const totalCents = Math.round(amount * 100)
   const base = Math.floor(totalCents / members.length)
   const extra = totalCents - base * members.length
-  const payingExtra = new Set(members
-    .map(member => ({ id: member.id, rank: hashText(`${expenseId}:${member.id}`) }))
-    .sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id))
-    .slice(0, extra)
-    .map(member => member.id))
+  const payingExtra = new Set([...members].sort(byExtraCentOrder(expenseId)).slice(0, extra).map(member => member.id))
 
   return Object.fromEntries(members.map(member => [member.id, (base + (payingExtra.has(member.id) ? 1 : 0)) / 100]))
 }

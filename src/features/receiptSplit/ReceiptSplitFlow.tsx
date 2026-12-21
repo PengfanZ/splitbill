@@ -176,6 +176,8 @@ export function ReceiptSplitFlow({
   const allItemsAssigned = Boolean(draft?.items.every(item => (assignments[item.id]?.length ?? 0) > 0))
   const eligibleMemberIds = new Set(members.map(member => member.id))
   const affectedItemIds = Object.keys(assignments).filter(itemId => assignments[itemId].some(id => !eligibleMemberIds.has(id)))
+  // Fixed for this receipt: it picks who pays leftover cents, so the totals shown match what is saved.
+  const [expenseId] = useState(() => makeId('expense'))
   const finalCharges = useMemo(() => {
     if (!draft) return charges
     const tip = buildTipCharge(draft, tipPercent)
@@ -184,11 +186,11 @@ export function ReceiptSplitFlow({
   const split = useMemo(() => {
     if (!draft || !allItemsAssigned) return null
     try {
-      return calculateReceiptSplit(draft, members, assignments, finalCharges)
+      return calculateReceiptSplit(draft, members, assignments, finalCharges, expenseId)
     } catch {
       return null
     }
-  }, [allItemsAssigned, assignments, draft, finalCharges, members])
+  }, [allItemsAssigned, assignments, draft, expenseId, finalCharges, members])
 
   const resetCapture = () => {
     setError(null)
@@ -290,7 +292,7 @@ export function ReceiptSplitFlow({
     const expense = createExpenseFromReceiptSplit({
       createdAt: createExpenseTimestamp(),
       groupId: group.id,
-      id: makeId('expense'),
+      id: expenseId,
       payerId,
       result: split!,
       title,
