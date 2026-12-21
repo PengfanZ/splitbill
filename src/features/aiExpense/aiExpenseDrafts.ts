@@ -49,7 +49,7 @@ export function createExpenseFromAiDraft(
 ): Expense {
   const amount = draft.amountCents / 100
   const shares = draft.splitMethod === 'equal'
-    ? createEqualShares(members.filter(member => draft.participantIds.includes(member.id)), amount)
+    ? createEqualShares(members.filter(member => draft.participantIds.includes(member.id)), amount, id)
     : Object.fromEntries(members.map(member => {
         const share = draft.exactSharesCents.find(item => item.memberId === member.id)
         return [member.id, (share?.amountCents ?? 0) / 100]

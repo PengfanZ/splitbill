@@ -1,3 +1,4 @@
+import { byExtraCentOrder } from '../../domain/expenses'
 import type { Expense, Member } from '../../domain/models'
 import type { ReceiptCharge, ReceiptDraft } from './receiptContract'
 
@@ -24,7 +25,8 @@ function unique(values: string[]) {
   return [...new Set(values)]
 }
 
-export function allocateCentsByWeight(amountCents: number, weights: Array<{ id: string; weight: number }>) {
+/** Largest-remainder allocation. Tied remainders go to people in an order picked by `tieSeed`, not to whoever is listed first. */
+export function allocateCentsByWeight(amountCents: number, weights: Array<{ id: string; weight: number }>, tieSeed: string) {
   if (!Number.isSafeInteger(amountCents)) throw new RangeError('Amount must use integer cents.')
   if (!weights.length || weights.some(item => !Number.isSafeInteger(item.weight) || item.weight < 0)) {
     throw new RangeError('Allocation weights must be non-negative integers.')
@@ -35,18 +37,18 @@ export function allocateCentsByWeight(amountCents: number, weights: Array<{ id: 
   const sign = amountCents < 0 ? -1 : 1
   const absoluteAmount = BigInt(Math.abs(amountCents))
   const denominator = BigInt(totalWeight)
-  const rows = weights.map((item, index) => {
+  const rows = weights.map(item => {
     const numerator = absoluteAmount * BigInt(item.weight)
     return {
       ...item,
-      index,
       cents: numerator / denominator,
       remainder: numerator % denominator,
     }
   })
   let remaining = absoluteAmount - rows.reduce((total, item) => total + item.cents, 0n)
+  const tieOrder = byExtraCentOrder(tieSeed)
   const order = [...rows].sort((left, right) => {
-    if (left.remainder === right.remainder) return left.index - right.index
+    if (left.remainder === right.remainder) return tieOrder(left, right)
     return left.remainder > right.remainder ? -1 : 1
   })
   for (let index = 0; index < order.length && remaining > 0n; index += 1) {
@@ -72,6 +74,8 @@ export function calculateReceiptSplit(
   members: Member[],
   assignments: ReceiptAssignment,
   charges: ReceiptChargeSetting[],
+  /** The expense's ID: it picks who pays each dish's and charge's leftover cents. */
+  splitId: string,
 ): ReceiptSplitResult {
   validateAssignments(draft, members, assignments)
   const foodByMember = Object.fromEntries(members.map(member => [member.id, 0]))
@@ -81,6 +85,7 @@ export function calculateReceiptSplit(
     const itemShares = allocateCentsByWeight(
       item.totalCents,
       assignees.map(memberId => ({ id: memberId, weight: 1 })),
+      `${splitId}:${item.id}`,
     )
     for (const [memberId, cents] of Object.entries(itemShares)) foodByMember[memberId] += cents
   }
@@ -93,7 +98,7 @@ export function calculateReceiptSplit(
       id: member.id,
       weight: charge.allocationMethod === 'equal' ? 1 : foodByMember[member.id],
     }))
-    const allocated = allocateCentsByWeight(charge.amountCents, weights)
+    const allocated = allocateCentsByWeight(charge.amountCents, weights, `${splitId}:${charge.id}`)
     for (const [memberId, cents] of Object.entries(allocated)) chargeByMember[memberId] += cents
   }
 

@@ -135,9 +135,12 @@ describe('AI-assisted expense modal', () => {
       amount: 30.01,
       payerId: 'maya',
       splitMethod: 'equal',
-      shares: { me: 15.01, maya: 15 },
       categoryId: 'food',
     }), 'kept')
+    // $30.01 leaves one extra cent, and the new expense's ID picks who pays it.
+    const shares = onSave.mock.calls[0][0].shares as Record<string, number>
+    expect(Object.keys(shares).sort()).toEqual(['maya', 'me'])
+    expect(Object.values(shares).sort((a, b) => a - b)).toEqual([15, 15.01])
   })
 
   it('prefills exact shares and leaves uninvolved members at zero', async () => {
@@ -256,6 +259,37 @@ describe('AI-assisted expense modal', () => {
         createdAt: expect.any(String),
       }),
     ])
+  })
+
+  it('previews the same share for each batch draft that the batch saves', async () => {
+    const user = userEvent.setup()
+    const onSaveMany = vi.fn()
+    const titles = ['Taxi', 'Coffee', 'Tickets', 'Snacks', 'Parking', 'Museum', 'Ferry', 'Dessert']
+    // $10.01 between three people leaves 2 extra cents, so a draft saved under a different ID than its preview would show.
+    const parseBatch = vi.fn().mockResolvedValue({
+      status: 'ready_batch',
+      drafts: titles.map(title => ({ status: 'ready', title, amountCents: 1001, payerId: 'maya', splitMethod: 'equal', participantIds: ['me', 'maya', 'jordan'], exactSharesCents: [] })),
+    })
+    render(
+      <LocalizationProvider initialLocale="en">
+        <ExpenseModal group={group} members={members} aiExpenseClient={{ parseBatch }} currentMemberId="me" onCurrentMemberChange={vi.fn()} onClose={vi.fn()} onSave={vi.fn()} onSaveMany={onSaveMany} />
+      </LocalizationProvider>,
+    )
+    await user.click(screen.getByRole('tab', { name: 'Describe' }))
+    await user.type(screen.getByLabelText('Expense description'), 'Eight things Maya paid for, split three ways.')
+    await user.click(screen.getByRole('button', { name: /Create draft/ }))
+    await screen.findByText('8 expense drafts ready')
+
+    const previews: string[] = []
+    for (const title of titles) {
+      await user.click(screen.getByRole('button', { name: `Edit ${title}` }))
+      previews.push(screen.getByText(/^you owe Maya /).textContent!)
+      await user.click(screen.getByRole('button', { name: 'Back to drafts' }))
+    }
+    await user.click(screen.getByRole('button', { name: 'Save 8 expenses' }))
+
+    const saved = onSaveMany.mock.calls[0][0] as Expense[]
+    expect(saved.map(expense => `you owe Maya $${expense.shares.me.toFixed(2)}`)).toEqual(previews)
   })
 
   it('returns to AI text entry if every generated draft is removed', async () => {

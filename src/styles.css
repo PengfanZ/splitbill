@@ -910,6 +910,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .split-preview svg { color: var(--green); }
 .split-preview strong { font-family: var(--serif); font-size: 21px; font-weight: 400; }
 .split-error { color: var(--coral-ink) !important; font-size: 12px !important; }
+.split-rounding-note { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .exact-splits { border: 1px solid var(--line); border-radius: 12px; padding: 3px 13px; background: var(--surface-glass); max-height: 220px; overflow: auto; }
 .exact-heading { display: flex; justify-content: space-between; padding: 11px 0; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .share-row { display: flex !important; align-items: center; justify-content: space-between; min-height: 49px; border-bottom: 1px solid var(--line); }

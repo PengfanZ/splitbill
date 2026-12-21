@@ -7,7 +7,7 @@ import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
 import { activityCurrency, currencyLabel, currencySymbol, defaultCurrencyForLocale, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
-import { createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, expensePaidAt, money } from '../../domain/expenses'
+import { createExactShares, createExpenseTimestamp, createSettlementPayment, equalSharesForSave, equalSplitIsUneven, expensePaidAt, money } from '../../domain/expenses'
 import { fromPaymentTimeInput, toPaymentTimeInput } from '../../domain/paymentTimeInput'
 import { makeId, mergeMemberNames } from '../../domain/members'
 import type { ActivityGroup, Expense, Member, Settlement, SplitMethod } from '../../domain/models'
@@ -180,6 +180,8 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const { locale, t } = useLocalization()
   const currency = activityCurrency(group)
   const [title, setTitle] = useState(expense?.title ?? '')
+  // Fixed when the form opens: the equal split picks who pays any extra cents from this ID, so the preview matches what is saved.
+  const [expenseId] = useState(() => expense?.id ?? makeId('expense'))
   const [categoryId, setCategoryId] = useState<string | null>(expense?.categoryId ?? null)
   // Until someone picks a category, a new expense follows the category suggested by its description.
   const [categoryChosen, setCategoryChosen] = useState(Boolean(expense))
@@ -206,6 +208,8 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const [entryMode, setEntryMode] = useState<ExpenseEntryMode>('manual')
   const [aiDraftApplied, setAiDraftApplied] = useState(false)
   const [aiBatchDrafts, setAiBatchDrafts] = useState<AiExpenseReadyDraft[]>([])
+  // One ID per batch draft, fixed when the drafts arrive, so editing a draft previews the shares it saves with.
+  const [aiBatchIds, setAiBatchIds] = useState<string[]>([])
   const payerOptions: ReadonlyArray<SelectMenuOption<string>> = members.map(member => ({
     value: member.id,
     label: displayName(member),
@@ -238,11 +242,12 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const payerMember = members.find(member => member.id === payerId)
   const viewer = members.find(member => member.id === currentMemberId)
   const splitSummary = t('expense.equalSummary', { count: equalParticipants.length, unit: t(equalParticipants.length === 1 ? 'common.person' : 'common.people') })
+  const unevenSplit = method === 'equal' && membersValid && equalSplitIsUneven(equalParticipants.length, numericAmount)
   const splitEach = t('expense.eachAmount', { amount: money(equalParticipants.length ? numericAmount / equalParticipants.length : 0, currency, locale) })
   // What this expense means for the person entering it, before they save.
   const viewerShare = viewer && numericAmount > 0 && membersValid
     ? method === 'equal'
-      ? createEqualShares(equalParticipants, numericAmount)[viewer.id] ?? 0
+      ? equalSharesForSave(expense, equalParticipants, numericAmount, editingBatchIndex === null ? expenseId : aiBatchIds[editingBatchIndex])[viewer.id] ?? 0
       : Number(exactShares[viewer.id]) || 0
     : 0
   const viewerNet = viewer && numericAmount > 0 && membersValid
@@ -283,6 +288,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
       return
     }
     setAiBatchDrafts(drafts)
+    setAiBatchIds(drafts.map(() => makeId('expense')))
     setEditingBatchIndex(null)
     setEntryMode('ai-batch')
   }
@@ -296,12 +302,13 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const removeBatchDraft = (index: number) => {
     const nextDrafts = aiBatchDrafts.filter((_, draftIndex) => draftIndex !== index)
     setAiBatchDrafts(nextDrafts)
+    setAiBatchIds(ids => ids.filter((_, draftIndex) => draftIndex !== index))
     if (nextDrafts.length === 0) setEntryMode('ai-text')
   }
 
   const saveAiBatch = () => {
     const savedAt = createExpenseTimestamp()
-    const expenses = aiBatchDrafts.map(draft => createExpenseFromAiDraft(group.id, draft, members, makeId('expense'), savedAt))
+    const expenses = aiBatchDrafts.map((draft, index) => createExpenseFromAiDraft(group.id, draft, members, aiBatchIds[index], savedAt))
     if (onSaveMany) onSaveMany(expenses)
     else expenses.forEach(item => onSave(item))
   }
@@ -325,14 +332,14 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
       return
     }
     const shares = method === 'equal'
-      ? createEqualShares(equalParticipants, numericAmount)
+      ? equalSharesForSave(expense, equalParticipants, numericAmount, expenseId)
       : createExactShares(members, exactShares)
     const savedAt = createExpenseTimestamp()
     const categorySuggestion: CategorySuggestionOutcome | undefined = !categoryChosen
       ? suggestedCategoryId ? 'kept' : undefined
       : overriddenSuggestion ? overriddenSuggestion === categoryId ? 'kept' : 'changed' : undefined
     const saved: Expense = {
-      id: expense?.id ?? makeId('expense'),
+      id: expenseId,
       groupId: group.id,
       title: title.trim(),
       amount: numericAmount,
@@ -475,6 +482,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
             </button>
           </div>
         )}
+        {unevenSplit ? <small className="split-rounding-note">{t('expense.unevenSplitNote', { amount: money(0.01, currency, locale) })}</small> : null}
         {viewerNet && viewer ? (
           <div className={`expense-your-share expense-your-share--${viewerNet > 0 ? 'lent' : 'owe'}`}>
             <Avatar member={viewer} size="sm" />

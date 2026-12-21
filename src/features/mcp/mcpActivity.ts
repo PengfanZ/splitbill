@@ -139,12 +139,12 @@ function checkedAmount(value: number, label: string) {
   return fromCents(toCents(value))
 }
 
-function splitShares(activity: SharedActivity, title: string, amount: number, split: SplitInput, keep: ReadonlySet<string>) {
+function splitShares(activity: SharedActivity, expenseId: string, title: string, amount: number, split: SplitInput, keep: ReadonlySet<string>) {
   if (split.method === 'equal') {
     const participants = split.participants?.length
       ? uniqueMembers(activity, split.participants, keep)
       : activityMembers(activity).filter(member => !isInactiveMember(activity.group, member.id))
-    return { splitMethod: split.method, shares: createEqualShares(participants, amount) }
+    return { splitMethod: split.method, shares: createEqualShares(participants, amount, expenseId) }
   }
   const entries = Object.entries(split.shares)
   if (!entries.length) throw new McpToolError(`The exact split for "${title}" needs at least one person.`)
@@ -176,7 +176,7 @@ export function buildExpense(activity: SharedActivity, input: ExpenseInput, id: 
     title,
     amount,
     payerId: payer.id,
-    ...splitShares(activity, title, amount, input.split, new Set()),
+    ...splitShares(activity, id, title, amount, input.split, new Set()),
     createdAt: now.toISOString(),
     ...(input.date === undefined ? {} : { paidAt: paymentTimestamp(input.date) }),
     categoryId: resolveCategoryId(activity, input.category),
@@ -328,7 +328,7 @@ export function planExpenseUpdate(activity: SharedActivity, expenseId: string, v
     title,
     amount,
     payerId: changes.payer === undefined ? before.payerId : resolveMember(activity, changes.payer, keep).id,
-    ...(split ? splitShares(activity, title, amount, split, keep) : {}),
+    ...(split ? splitShares(activity, before.id, title, amount, split, keep) : {}),
     ...(changes.date === undefined ? {} : { paidAt: paymentTimestamp(changes.date) }),
     ...(changes.category === undefined ? {} : { categoryId: resolveCategoryId(activity, changes.category) }),
     updatedAt: now.toISOString(),

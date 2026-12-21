@@ -157,6 +157,8 @@ describe('receipt split flow', () => {
     await user.clear(screen.getByLabelText('Tip percentage'))
     await user.type(screen.getByLabelText('Tip percentage'), '10')
     expect(screen.getByText('$37.76')).toBeVisible()
+    const shown = ['Avery', 'Blair', 'Casey'].map(name => [...container.querySelectorAll('article')]
+      .find(card => card.querySelector('header b')?.textContent === name)!.querySelector('header strong')!.textContent)
     await user.click(screen.getByRole('button', { name: 'Add receipt expense' }))
 
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
@@ -165,8 +167,12 @@ describe('receipt split flow', () => {
       amount: 37.76,
       payerId: 'b',
       splitMethod: 'exact',
-      shares: { a: 22.86, b: 7.45, c: 7.45 },
     }))
+    const shares = onSave.mock.calls[0][0].shares as Record<string, number>
+    // The tax splits equally among three diners and leaves one cent, which the receipt's ID gives to one of them.
+    const extraCents = [Math.round(shares.a * 100) - 2_285, Math.round(shares.b * 100) - 745, Math.round(shares.c * 100) - 745]
+    expect(extraCents.sort()).toEqual([0, 0, 1])
+    expect(['a', 'b', 'c'].map(id => `$${shares[id].toFixed(2)}`)).toEqual(shown)
     expect(onConfirmed).toHaveBeenCalledOnce()
   })
 

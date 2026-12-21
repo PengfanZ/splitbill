@@ -20,6 +20,7 @@ Backend work: `npm run backend:start`, `npm run backend:reset`, `npm run test:ba
 ## Code rules
 
 - Financial math lives in pure modules under `src/domain/` (no React imports). Persistence stays behind `src/data/` and `src/hooks/`. Direct imports, no barrels.
+- Leftover cents of equal splits and receipt ties go to people ordered by `byExtraCentOrder(expenseId)` in `src/domain/expenses.ts`, not to whoever is listed first. A new expense gets a random ID, so tests for one must assert the amounts, not who paid the extra cent. Editing an equal expense without changing its amount or people keeps its stored shares (`equalSharesForSave`).
 - Read an expense's time through `expensePaidAt` (`paidAt ?? createdAt`) in `src/domain/expenses.ts`; `createdAt` is when it was entered and is never rewritten.
 - Preserve the `tally:frontend:v2` localStorage schema (and `tally:identity:v1`) unless the change ships a tested migration.
 - Every bug fix gets a regression test; new behavior gets user-focused tests.
@@ -47,6 +48,6 @@ Native PNG sharing in `src/features/sharing/shareActivity.ts` passes `{ files: [
 
 ## Workflow
 
-- Work on a feature branch and open a PR to `main`; merging to `main` runs CI and deploys (migrations → Edge Functions → GitHub Pages).
+- Work on a feature branch and open a PR to `main`; merging to `main` runs CI and deploys (migrations → Edge Functions → GitHub Pages). When a branch is done and checks pass, push it and open the PR without asking. Merging and deploying still wait for the maintainer.
 - Deploy only when the maintainer explicitly asks. After deploying, verify the production URL (fetch the HTML, then the referenced `assets/index-*.js`), not just the local build. Clean up any smoke-test data.
 - Report security issues privately per [SECURITY.md](SECURITY.md); never describe unfixed vulnerabilities in public files, commits, or PRs.

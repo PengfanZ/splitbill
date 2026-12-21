@@ -92,16 +92,54 @@ export function calculateSettlements(members: Member[], expenses: Expense[]): Se
   return settlements
 }
 
-export function createEqualShares(members: Member[], amount: number) {
+/** FNV-1a: a small, stable string hash. Used only to shuffle, never for security. */
+function hashText(text: string) {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/**
+ * Orders people for receiving a leftover cent: by a hash of the seed and their ID, then by ID. A different
+ * seed gives a different order, and the same seed gives the same order whatever order the people are in.
+ */
+export function byExtraCentOrder(seed: string) {
+  return (a: { id: string }, b: { id: string }) => hashText(`${seed}:${a.id}`) - hashText(`${seed}:${b.id}`) || a.id.localeCompare(b.id)
+}
+
+/**
+ * Splits an amount equally to the cent. When cents are left over, they go one each to people picked by
+ * hashing the expense ID, so a different few pay the extra cent on each expense, and the same expense
+ * always picks the same people whatever order its members are in.
+ */
+export function createEqualShares(members: Member[], amount: number, expenseId: string) {
   const totalCents = Math.round(amount * 100)
   const base = Math.floor(totalCents / members.length)
-  let extra = totalCents - base * members.length
+  const extra = totalCents - base * members.length
+  const payingExtra = new Set([...members].sort(byExtraCentOrder(expenseId)).slice(0, extra).map(member => member.id))
 
-  return Object.fromEntries(members.map(member => {
-    const cents = base + (extra > 0 ? 1 : 0)
-    extra = Math.max(0, extra - 1)
-    return [member.id, cents / 100]
-  }))
+  return Object.fromEntries(members.map(member => [member.id, (base + (payingExtra.has(member.id) ? 1 : 0)) / 100]))
+}
+
+/**
+ * Equal shares to save for a new or edited expense. An equal expense that keeps its amount and people keeps
+ * its stored shares, so editing anything else never moves who pays the extra cents, even for expenses saved
+ * before the extra cents were picked per expense.
+ */
+export function equalSharesForSave(previous: Expense | undefined, members: Member[], amount: number, expenseId: string) {
+  const unchanged = previous?.splitMethod === 'equal'
+    && Math.round(previous.amount * 100) === Math.round(amount * 100)
+    && members.length === Object.keys(previous.shares).length
+    && members.every(member => member.id in previous.shares)
+  return unchanged ? { ...previous.shares } : createEqualShares(members, amount, expenseId)
+}
+
+/** Whether an equal split between this many people leaves cents that someone has to pay extra. */
+export function equalSplitIsUneven(participantCount: number, amount: number) {
+  return participantCount > 1 && Math.round(amount * 100) % participantCount !== 0
 }
 
 export function createExactShares(members: Member[], values: Record<string, string>) {
