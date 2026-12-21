@@ -258,13 +258,14 @@ describe('happy paths', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Groceries was updated. Splits and balances were recalculated.')
     expect(screen.getByText((_, node) => node?.tagName === 'SMALL' && node.textContent === 'You paidSplit equally · 3 people')).toBeVisible()
     expect(screen.getByText('Maya owes You').closest('.balance-row')).toHaveTextContent('$13.33')
-    expect(screen.getByText('Jordan owes You').closest('.balance-row')).toHaveTextContent('$13.33')
+    // The extra cent of $40 split three ways falls on Jordan for this expense, not on whoever is listed first.
+    expect(screen.getByText('Jordan owes You').closest('.balance-row')).toHaveTextContent('$13.34')
     await waitFor(() => {
       const savedState = parseState(localStorage.getItem(STORAGE_KEY))
       const savedExpense = savedState.expenses.find(item => item.id === originalExpense.id)
       expect(savedExpense).toEqual({
         ...originalExpense,
-        shares: { me: 13.34, maya: 13.33, jordan: 13.33 },
+        shares: { me: 13.33, maya: 13.33, jordan: 13.34 },
         updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
       })
       expect(savedState.expenses.find(item => item.id === 'other-expense')?.title).toBe('Unrelated expense')
@@ -279,9 +280,9 @@ describe('happy paths', () => {
 
 describe('edge cases', () => {
   it.each([
-    ['0.01', { me: 0.01, maya: 0, jordan: 0 }],
-    ['0.02', { me: 0.01, maya: 0.01, jordan: 0 }],
-    ['10.00', { me: 3.34, maya: 3.33, jordan: 3.33 }],
+    ['0.01', [0, 0, 0.01]],
+    ['0.02', [0, 0.01, 0.01]],
+    ['10.00', [3.33, 3.33, 3.34]],
   ])('keeps an equal split of $%s exact down to the cent', async (amount, expectedShares) => {
     const user = userEvent.setup()
     const onSave = vi.fn()
@@ -291,8 +292,31 @@ describe('edge cases', () => {
     await user.type(screen.getByLabelText('Amount'), amount)
     await user.click(screen.getByRole('button', { name: 'Save expense' }))
 
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ shares: expectedShares }))
-    expect(Object.values(onSave.mock.calls[0][0].shares as Record<string, number>).reduce((sum, share) => sum + share, 0)).toBe(Number(amount))
+    // Who pays the extra cents depends on the new expense's ID, so check the amounts, not who got which.
+    const shares = onSave.mock.calls[0][0].shares as Record<string, number>
+    expect(Object.keys(shares).sort()).toEqual(['jordan', 'maya', 'me'])
+    expect(Object.values(shares).sort((a, b) => a - b)).toEqual(expectedShares)
+    expect(Object.values(shares).reduce((sum, share) => sum + share, 0)).toBe(Number(amount))
+  })
+
+  it('previews the same share for the current user that it saves', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    const extra = ['ana', 'ben', 'cy'].map(id => ({ id, name: id, initials: id, color: '#eee' }))
+    const group = { ...trip, memberIds: [...trip.memberIds, ...extra.map(member => member.id)] }
+    render(<ExpenseModal group={group} members={[CURRENT_USER, maya, jordan, ...extra]} currentMemberId="me" onClose={vi.fn()} onSave={onSave} />)
+
+    await user.type(screen.getByLabelText('Description'), 'Dinner')
+    // Each amount leaves 3 extra cents for 6 people, so a preview that picked people differently from the save would show.
+    for (const [index, amount] of ['100.05', '100.11', '100.17', '100.23', '100.29', '100.35', '100.41', '100.47'].entries()) {
+      await user.clear(screen.getByLabelText('Amount'))
+      await user.type(screen.getByLabelText('Amount'), amount)
+      const preview = screen.getByText(/^you lent /).textContent
+      await user.click(screen.getByRole('button', { name: 'Save expense' }))
+
+      const saved = onSave.mock.calls[index][0] as Expense
+      expect(preview).toBe(`you lent $${(Number(amount) - saved.shares.me).toFixed(2)}`)
+    }
   })
 
   it('accepts the floating-point exact split 0.10 + 0.20 for a 0.30 expense', async () => {

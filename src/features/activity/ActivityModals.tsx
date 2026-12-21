@@ -180,6 +180,8 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const { locale, t } = useLocalization()
   const currency = activityCurrency(group)
   const [title, setTitle] = useState(expense?.title ?? '')
+  // Fixed when the form opens: the equal split picks who pays any extra cents from this ID, so the preview matches what is saved.
+  const [expenseId] = useState(() => expense?.id ?? makeId('expense'))
   const [categoryId, setCategoryId] = useState<string | null>(expense?.categoryId ?? null)
   // Until someone picks a category, a new expense follows the category suggested by its description.
   const [categoryChosen, setCategoryChosen] = useState(Boolean(expense))
@@ -242,7 +244,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   // What this expense means for the person entering it, before they save.
   const viewerShare = viewer && numericAmount > 0 && membersValid
     ? method === 'equal'
-      ? createEqualShares(equalParticipants, numericAmount)[viewer.id] ?? 0
+      ? createEqualShares(equalParticipants, numericAmount, expenseId)[viewer.id] ?? 0
       : Number(exactShares[viewer.id]) || 0
     : 0
   const viewerNet = viewer && numericAmount > 0 && membersValid
@@ -325,14 +327,14 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
       return
     }
     const shares = method === 'equal'
-      ? createEqualShares(equalParticipants, numericAmount)
+      ? createEqualShares(equalParticipants, numericAmount, expenseId)
       : createExactShares(members, exactShares)
     const savedAt = createExpenseTimestamp()
     const categorySuggestion: CategorySuggestionOutcome | undefined = !categoryChosen
       ? suggestedCategoryId ? 'kept' : undefined
       : overriddenSuggestion ? overriddenSuggestion === categoryId ? 'kept' : 'changed' : undefined
     const saved: Expense = {
-      id: expense?.id ?? makeId('expense'),
+      id: expenseId,
       groupId: group.id,
       title: title.trim(),
       amount: numericAmount,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateMemberBalance, calculateSettlements, compareByPaidAtDesc, expensePaidAt, createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, formatExpenseTimestamp, getSettlementRecipientId, isSettlementPayment, memberExpenseNet, money, spendingExpenses } from './expenses'
+import { calculateMemberBalance, calculateSettlements, compareByPaidAtDesc, expensePaidAt, createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, equalSplitIsUneven, formatExpenseTimestamp, getSettlementRecipientId, isSettlementPayment, memberExpenseNet, money, spendingExpenses } from './expenses'
 import type { Expense, Member } from './models'
 
 const alex: Member = { id: 'alex', name: 'Alex', initials: 'AL', color: '#aaa' }
@@ -108,14 +108,48 @@ describe('expense domain', () => {
     expect(getSettlementRecipientId({ ...expense({}), kind: 'settlement', payerId: alex.id, shares: { [alex.id]: 1 } })).toBeNull()
   })
 
-  it('creates equal shares deterministically down to the final cent', () => {
-    expect(createEqualShares([alex, blair, casey], 10)).toEqual({
-      alex: 3.34,
-      blair: 3.33,
-      casey: 3.33,
-    })
-    expect(createEqualShares([alex, blair], 10)).toEqual({ alex: 5, blair: 5 })
-    expect(createEqualShares([], 10)).toEqual({})
+  const six: Member[] = ['a', 'b', 'c', 'd', 'e', 'f'].map(id => ({ id, name: id, initials: id, color: '#000' }))
+  const cents = (shares: Record<string, number>) => Object.values(shares).map(share => Math.round(share * 100))
+
+  it('splits equally down to the final cent, with shares at most one cent apart', () => {
+    const shares = createEqualShares(six, 100, 'expense-a')
+    expect(Object.keys(shares)).toEqual(['a', 'b', 'c', 'd', 'e', 'f'])
+    expect(Object.values(shares).sort((a, b) => a - b)).toEqual([16.66, 16.66, 16.67, 16.67, 16.67, 16.67])
+    expect(cents(shares).reduce((sum, share) => sum + share, 0)).toBe(10000)
+    expect(createEqualShares([alex, blair], 10, 'expense-a')).toEqual({ alex: 5, blair: 5 })
+    expect(createEqualShares([], 10, 'expense-a')).toEqual({})
+  })
+
+  it('gives the extra cents to the same people for the same expense, whatever the member order', () => {
+    const forward = createEqualShares(six, 100, 'expense-b')
+    expect(createEqualShares([...six].reverse(), 100, 'expense-b')).toEqual(forward)
+    expect(createEqualShares(six, 100, 'expense-b')).toEqual(forward)
+  })
+
+  it('breaks a hash tie between two people by member ID, so order still does not matter', () => {
+    // These two IDs hash to the same value with expense "tie".
+    const first: Member = { ...alex, id: 'm122789' }
+    const second: Member = { ...alex, id: 'm339192' }
+    expect(createEqualShares([second, first], 0.01, 'tie')).toEqual({ m122789: 0.01, m339192: 0 })
+    expect(createEqualShares([first, second], 0.01, 'tie')).toEqual({ m122789: 0.01, m339192: 0 })
+  })
+
+  it('spreads the extra cent across expenses instead of always charging the first person', () => {
+    const extraCentPayers = new Set(Array.from({ length: 30 }, (_, index) => {
+      const shares = createEqualShares([alex, blair, casey], 10, `expense-${index}`)
+      return Object.keys(shares).find(id => shares[id] === 3.34)
+    }))
+    expect(extraCentPayers).toEqual(new Set(['alex', 'blair', 'casey']))
+  })
+
+  it('tells when an equal split leaves extra cents', () => {
+    expect(equalSplitIsUneven(6, 100)).toBe(true)
+    expect(equalSplitIsUneven(3, 10)).toBe(true)
+    expect(equalSplitIsUneven(6, 60)).toBe(false)
+    expect(equalSplitIsUneven(3, 0.1 + 0.2)).toBe(false)
+    expect(equalSplitIsUneven(1, 0.01)).toBe(false)
+    expect(equalSplitIsUneven(0, 10)).toBe(false)
+    expect(equalSplitIsUneven(3, 0)).toBe(false)
   })
 
   it('creates exact shares and converts missing or invalid values to zero', () => {

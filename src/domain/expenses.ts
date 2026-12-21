@@ -92,16 +92,37 @@ export function calculateSettlements(members: Member[], expenses: Expense[]): Se
   return settlements
 }
 
-export function createEqualShares(members: Member[], amount: number) {
+/** FNV-1a: a small, stable string hash. Used only to shuffle, never for security. */
+function hashText(text: string) {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash
+}
+
+/**
+ * Splits an amount equally to the cent. When cents are left over, they go one each to people picked by
+ * hashing the expense ID, so a different few pay the extra cent on each expense, and the same expense
+ * always picks the same people whatever order its members are in.
+ */
+export function createEqualShares(members: Member[], amount: number, expenseId: string) {
   const totalCents = Math.round(amount * 100)
   const base = Math.floor(totalCents / members.length)
-  let extra = totalCents - base * members.length
+  const extra = totalCents - base * members.length
+  const payingExtra = new Set(members
+    .map(member => ({ id: member.id, rank: hashText(`${expenseId}:${member.id}`) }))
+    .sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id))
+    .slice(0, extra)
+    .map(member => member.id))
 
-  return Object.fromEntries(members.map(member => {
-    const cents = base + (extra > 0 ? 1 : 0)
-    extra = Math.max(0, extra - 1)
-    return [member.id, cents / 100]
-  }))
+  return Object.fromEntries(members.map(member => [member.id, (base + (payingExtra.has(member.id) ? 1 : 0)) / 100]))
+}
+
+/** Whether an equal split between this many people leaves cents that someone has to pay extra. */
+export function equalSplitIsUneven(participantCount: number, amount: number) {
+  return participantCount > 1 && Math.round(amount * 100) % participantCount !== 0
 }
 
 export function createExactShares(members: Member[], values: Record<string, string>) {
