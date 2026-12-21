@@ -319,6 +319,26 @@ describe('edge cases', () => {
     }
   })
 
+  it('explains when an equal split leaves extra cents for some people', async () => {
+    const user = userEvent.setup()
+    const note = 'This doesn’t split evenly, so some people pay $0.01 more, picked at random.'
+    const extra = ['ana', 'ben', 'cy'].map(id => ({ id, name: id, initials: id, color: '#eee' }))
+    const group = { ...trip, memberIds: [...trip.memberIds, ...extra.map(member => member.id)] }
+    render(<ExpenseModal group={group} members={[CURRENT_USER, maya, jordan, ...extra]} currentMemberId="me" onClose={vi.fn()} onSave={vi.fn()} />)
+
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Amount'), '60')
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Amount'))
+    await user.type(screen.getByLabelText('Amount'), '100')
+    expect(screen.getByText(note)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /^Split Equally/ }))
+    expect(screen.getByText(note)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Split method' }))
+    await user.click(screen.getByRole('option', { name: 'Exact amounts' }))
+    expect(screen.queryByText(note)).not.toBeInTheDocument()
+  })
+
   it('accepts the floating-point exact split 0.10 + 0.20 for a 0.30 expense', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()

@@ -7,7 +7,7 @@ import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
 import { activityCurrency, currencyLabel, currencySymbol, defaultCurrencyForLocale, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
-import { createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, expensePaidAt, money } from '../../domain/expenses'
+import { createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, equalSplitIsUneven, expensePaidAt, money } from '../../domain/expenses'
 import { fromPaymentTimeInput, toPaymentTimeInput } from '../../domain/paymentTimeInput'
 import { makeId, mergeMemberNames } from '../../domain/members'
 import type { ActivityGroup, Expense, Member, Settlement, SplitMethod } from '../../domain/models'
@@ -240,6 +240,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const payerMember = members.find(member => member.id === payerId)
   const viewer = members.find(member => member.id === currentMemberId)
   const splitSummary = t('expense.equalSummary', { count: equalParticipants.length, unit: t(equalParticipants.length === 1 ? 'common.person' : 'common.people') })
+  const unevenSplit = method === 'equal' && membersValid && equalSplitIsUneven(equalParticipants.length, numericAmount)
   const splitEach = t('expense.eachAmount', { amount: money(equalParticipants.length ? numericAmount / equalParticipants.length : 0, currency, locale) })
   // What this expense means for the person entering it, before they save.
   const viewerShare = viewer && numericAmount > 0 && membersValid
@@ -477,6 +478,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
             </button>
           </div>
         )}
+        {unevenSplit ? <small className="split-rounding-note">{t('expense.unevenSplitNote', { amount: money(0.01, currency, locale) })}</small> : null}
         {viewerNet && viewer ? (
           <div className={`expense-your-share expense-your-share--${viewerNet > 0 ? 'lent' : 'owe'}`}>
             <Avatar member={viewer} size="sm" />
