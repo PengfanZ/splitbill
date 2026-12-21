@@ -120,6 +120,19 @@ export function createEqualShares(members: Member[], amount: number, expenseId: 
   return Object.fromEntries(members.map(member => [member.id, (base + (payingExtra.has(member.id) ? 1 : 0)) / 100]))
 }
 
+/**
+ * Equal shares to save for a new or edited expense. An equal expense that keeps its amount and people keeps
+ * its stored shares, so editing anything else never moves who pays the extra cents, even for expenses saved
+ * before the extra cents were picked per expense.
+ */
+export function equalSharesForSave(previous: Expense | undefined, members: Member[], amount: number, expenseId: string) {
+  const unchanged = previous?.splitMethod === 'equal'
+    && Math.round(previous.amount * 100) === Math.round(amount * 100)
+    && members.length === Object.keys(previous.shares).length
+    && members.every(member => member.id in previous.shares)
+  return unchanged ? { ...previous.shares } : createEqualShares(members, amount, expenseId)
+}
+
 /** Whether an equal split between this many people leaves cents that someone has to pay extra. */
 export function equalSplitIsUneven(participantCount: number, amount: number) {
   return participantCount > 1 && Math.round(amount * 100) % participantCount !== 0

@@ -319,6 +319,21 @@ describe('edge cases', () => {
     }
   })
 
+  it('keeps an older expense’s split when an edit leaves its amount and people alone', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    // Saved before extra cents were picked per expense, when the first person always paid them.
+    const older: Expense = { id: 'groceries', groupId: 'trip', title: 'Grocries', amount: 40, payerId: 'me', splitMethod: 'equal', shares: { me: 13.34, maya: 13.33, jordan: 13.33 }, createdAt: 'Monday' }
+    render(<ExpenseModal group={trip} members={[CURRENT_USER, maya, jordan]} expense={older} currentMemberId="me" onClose={vi.fn()} onSave={onSave} />)
+
+    expect(screen.getByText('you lent $26.66')).toBeVisible()
+    await user.clear(screen.getByLabelText('Description'))
+    await user.type(screen.getByLabelText('Description'), 'Groceries')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ title: 'Groceries', shares: { me: 13.34, maya: 13.33, jordan: 13.33 } }))
+  })
+
   it('explains when an equal split leaves extra cents for some people', async () => {
     const user = userEvent.setup()
     const note = 'This doesn’t split evenly, so some people pay $0.01 more, picked at random.'

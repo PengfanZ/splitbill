@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateMemberBalance, calculateSettlements, compareByPaidAtDesc, expensePaidAt, createEqualShares, createExactShares, createExpenseTimestamp, createSettlementPayment, equalSplitIsUneven, formatExpenseTimestamp, getSettlementRecipientId, isSettlementPayment, memberExpenseNet, money, spendingExpenses } from './expenses'
+import { calculateMemberBalance, calculateSettlements, compareByPaidAtDesc, expensePaidAt, createEqualShares, createExactShares, equalSharesForSave, createExpenseTimestamp, createSettlementPayment, equalSplitIsUneven, formatExpenseTimestamp, getSettlementRecipientId, isSettlementPayment, memberExpenseNet, money, spendingExpenses } from './expenses'
 import type { Expense, Member } from './models'
 
 const alex: Member = { id: 'alex', name: 'Alex', initials: 'AL', color: '#aaa' }
@@ -140,6 +140,23 @@ describe('expense domain', () => {
       return Object.keys(shares).find(id => shares[id] === 3.34)
     }))
     expect(extraCentPayers).toEqual(new Set(['alex', 'blair', 'casey']))
+  })
+
+  it('keeps an equal expense’s stored shares when its amount and people stay the same', () => {
+    // Saved under the old rule, where the first person paid the extra cent.
+    const stored = expense({ id: 'groceries', amount: 10, splitMethod: 'equal', shares: { alex: 3.34, blair: 3.33, casey: 3.33 } })
+    expect(equalSharesForSave(stored, [casey, blair, alex], 10, stored.id)).toEqual(stored.shares)
+    expect(equalSharesForSave(stored, [alex, blair, casey], 10.004, stored.id)).toEqual(stored.shares)
+  })
+
+  it('splits again when the amount, the people or the split method change, or the expense is new', () => {
+    const stored = expense({ id: 'groceries', amount: 10, splitMethod: 'equal', shares: { alex: 3.34, blair: 3.33, casey: 3.33 } })
+    expect(equalSharesForSave(stored, [alex, blair, casey], 10.01, stored.id)).toEqual(createEqualShares([alex, blair, casey], 10.01, stored.id))
+    expect(equalSharesForSave(stored, [alex, blair], 10, stored.id)).toEqual({ alex: 5, blair: 5 })
+    const swapped = { ...stored, shares: { alex: 3.34, blair: 3.33, dana: 3.33 } }
+    expect(equalSharesForSave(swapped, [alex, blair, casey], 10, stored.id)).toEqual(createEqualShares([alex, blair, casey], 10, stored.id))
+    expect(equalSharesForSave({ ...stored, splitMethod: 'exact' }, [alex, blair, casey], 10, stored.id)).toEqual(createEqualShares([alex, blair, casey], 10, stored.id))
+    expect(equalSharesForSave(undefined, [alex, blair, casey], 10, 'new-expense')).toEqual(createEqualShares([alex, blair, casey], 10, 'new-expense'))
   })
 
   it('tells when an equal split leaves extra cents', () => {
