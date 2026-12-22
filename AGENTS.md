@@ -15,6 +15,8 @@ npm run test:coverage   # 100% statements/branches/functions/lines — required
 npm run build:pages
 ```
 
+If `.claude/worktrees/` exists, Vitest also collects the test copies in it and they fail; add `--exclude '.claude/**'`.
+
 Backend work: `npm run backend:start`, `npm run backend:reset`, `npm run test:backend` (pgTAP). Browser flows: `npm run test:e2e`. Playwright may fail with `listen EPERM 127.0.0.1:4173` inside a sandbox — rerun where the port can bind.
 
 ## Code rules
@@ -39,6 +41,12 @@ Backend work: `npm run backend:start`, `npm run backend:reset`, `npm run test:ba
 ## Sharing gotcha
 
 Native PNG sharing in `src/features/sharing/shareActivity.ts` passes `{ files: [file] }` only — adding `title`/`text`/`url` breaks WebKit/WeChat. If native share fails or is unsupported, download the PNG rather than substituting text.
+
+## Google Search
+
+- Tally has one indexable URL, and Google sees it as a first-time visitor: the fresh-start screen plus the name dialog. `src/components/AboutTally.tsx` holds the copy that says what Tally is. Keep it visible and accurate; without it the page was crawled but not indexed.
+- Crawlers read `robots.txt` only at the host root, which belongs to the separate `PengfanZ.github.io` site. The copy in `public/` has no effect on GitHub Pages, so submit the sitemap in Search Console.
+- When you change that copy, update `lastmod` in `public/sitemap.xml`. After it deploys, resubmit the sitemap and request indexing in Search Console. Repeated requests for the same URL do not speed it up.
 
 ## Receipt AI gotchas
 

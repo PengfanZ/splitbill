@@ -404,6 +404,27 @@ test('is installable and reloads the local app shell while offline', async ({ br
   }
 })
 
+test('describes Tally to a first-time visitor and to search engines', async ({ page }) => {
+  await page.goto('./')
+  const about = page.getByRole('region', { name: 'Split group expenses for free, with no account', includeHidden: true })
+  await expect(about).toContainText('Tally is a free bill splitter')
+  // Google judged the page before it had this copy as not worth indexing.
+  const words = (await page.locator('.fresh-start').innerText()).trim().split(/\s+/)
+  expect(words.length).toBeGreaterThan(300)
+
+  await page.getByLabel('Display name').fill('Alex')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size)
+    // The actions stay on the first screen; the description starts below them.
+    await expect(page.getByRole('button', { name: 'Create an activity' })).toBeInViewport()
+    await about.scrollIntoViewIfNeeded()
+    await expect(about).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+})
+
 test('keeps the expense action reachable on a short mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 667 })
   await page.goto('./')

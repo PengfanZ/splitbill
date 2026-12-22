@@ -517,6 +517,24 @@ describe('small UI building blocks', () => {
     expect(onJoin).toHaveBeenCalledOnce()
   })
 
+  // Search engines index this screen, so it has to say what Tally is.
+  it('explains what Tally does below the fresh start actions', () => {
+    render(<FreshStart onCreate={vi.fn()} onJoin={vi.fn()} />)
+    const about = screen.getByRole('region', { name: 'Split group expenses for free, with no account' })
+    expect(about).toHaveTextContent('Tally is a free bill splitter')
+    expect(within(about).getAllByRole('heading', { level: 3 }).map(heading => heading.textContent)).toEqual([
+      'Split equally or by exact amount',
+      'See who owes whom',
+      'Split a restaurant receipt',
+      'Track expenses together',
+      'Private by default',
+      'Works offline',
+    ])
+    const questions = screen.getByRole('region', { name: 'Common questions' })
+    expect(within(questions).getAllByRole('heading', { level: 3 })).toHaveLength(5)
+    expect(within(questions).getByRole('heading', { name: 'Do my friends need an account?' })).toBeVisible()
+  })
+
   it('renders positive, negative, and settled summaries', () => {
     const balance = () => screen.getByLabelText('Activity summary').querySelector('.balance-card-balance')!
     const { rerender } = render(<ActivitySummary expenses={[expense()]} />)
