@@ -518,7 +518,8 @@ describe('small UI building blocks', () => {
   })
 
   // Search engines index this screen, so it has to say what Tally is.
-  it('explains what Tally does below the fresh start actions', () => {
+  it('explains what Tally does below the fresh start actions', async () => {
+    const user = userEvent.setup()
     render(<FreshStart onCreate={vi.fn()} onJoin={vi.fn()} />)
     const about = screen.getByRole('region', { name: 'Split group expenses for free, with no account' })
     expect(about).toHaveTextContent('Tally is a free bill splitter')
@@ -532,7 +533,11 @@ describe('small UI building blocks', () => {
     ])
     const questions = screen.getByRole('region', { name: 'Common questions' })
     expect(within(questions).getAllByRole('heading', { level: 3 })).toHaveLength(5)
-    expect(within(questions).getByRole('heading', { name: 'Do my friends need an account?' })).toBeVisible()
+    // Answers stay in the page while collapsed, so search engines can still read them.
+    const answer = within(questions).getByText(/Nobody needs one/)
+    expect(answer).not.toBeVisible()
+    await user.click(within(questions).getByText('Do my friends need an account?'))
+    expect(answer).toBeVisible()
   })
 
   it('renders positive, negative, and settled summaries', () => {
