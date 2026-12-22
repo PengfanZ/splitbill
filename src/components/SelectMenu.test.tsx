@@ -13,7 +13,25 @@ const options: ReadonlyArray<SelectMenuOption<Choice>> = [
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
+
+/** jsdom has no layout: place the trigger and give the menu a height of `menuHeight` with every option showing. */
+function mockLayout({ triggerTop, menuHeight }: { triggerTop: number; menuHeight: number }) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(32, triggerTop, 326, 47))
+  // The list is currently squeezed to 40px inside a 100px menu; its options need the rest.
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(100)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(40)
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(menuHeight - 60)
+}
+
+async function openMenuAt(layout: { triggerTop: number; menuHeight: number }, viewportHeight = 664) {
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(viewportHeight)
+  mockLayout(layout)
+  render(<SelectMenu value="beta" options={options} onChange={vi.fn()} ariaLabel="Choose item" menuLabel="Items" />)
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Choose item' }))
+  return screen.getByRole('listbox').parentElement
+}
 
 describe('SelectMenu', () => {
   it('offers a keyboard accessible footer action without selecting a value', async () => {
@@ -151,6 +169,39 @@ describe('SelectMenu', () => {
     await user.click(trigger)
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     getBoundingClientRect.mockRestore()
+  })
+
+  it('opens below its trigger when the whole menu fits there', async () => {
+    expect(await openMenuAt({ triggerTop: 300, menuHeight: 200 })).toHaveStyle({ top: '354px' })
+  })
+
+  it('opens above a trigger near the bottom of the screen, resting just over it', async () => {
+    // 478 - 7px gap - 260px menu
+    expect(await openMenuAt({ triggerTop: 478, menuHeight: 260 })).toHaveStyle({ top: '211px', visibility: 'visible' })
+    expect(screen.getByRole('option', { name: 'Beta' })).toHaveFocus()
+  })
+
+  it('shrinks to the roomier side when the menu fits on neither', async () => {
+    // 235px above and 247px below, each less the 7px gap and 12px screen margin
+    const below = await openMenuAt({ triggerTop: 254, menuHeight: 500 }, 560)
+    expect(below).toHaveStyle({ top: '308px', maxHeight: '240px' })
+  })
+
+  it('covers its trigger rather than leaving the screen when neither side has usable room', async () => {
+    // A phone on its side: about 120px on each side of the trigger.
+    const menu = await openMenuAt({ triggerTop: 140, menuHeight: 400 }, 330)
+    expect(menu).toHaveStyle({ top: '118px', maxHeight: '200px' })
+  })
+
+  it('measures afresh each time it opens', async () => {
+    const user = userEvent.setup()
+    await openMenuAt({ triggerTop: 478, menuHeight: 260 })
+    await user.keyboard('{Escape}')
+    vi.restoreAllMocks()
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(664)
+    mockLayout({ triggerTop: 100, menuHeight: 260 })
+    await user.click(screen.getByRole('button', { name: 'Choose item' }))
+    expect(screen.getByRole('listbox').parentElement).toHaveStyle({ top: '154px' })
   })
 
   it('supports a custom trigger and renders nothing for an empty option list', () => {

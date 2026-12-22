@@ -20,8 +20,39 @@ export type SelectMenuOption<Value extends string> = {
 
 type MenuPosition = {
   left: number
+  maxHeight: number
   top: number
   width: number
+}
+
+const TRIGGER_GAP = 7
+const VIEWPORT_PADDING = 12
+const MENU_MAX_HEIGHT = 340
+/** Room for a heading and a couple of options. With less than this on both sides, the menu covers its trigger. */
+const MENU_MIN_HEIGHT = 200
+
+/** The height that shows every option, even while the list is squeezed and scrolling. */
+function fullMenuHeight(menu: HTMLElement) {
+  const list = menu.querySelector('[role="listbox"]')!
+  return menu.offsetHeight - list.clientHeight + list.scrollHeight
+}
+
+/** Opens below the trigger, or above it when the menu only fits there, and never past the edge of the screen. */
+function placeVertically(trigger: DOMRect, menuHeight: number) {
+  const roomBelow = window.innerHeight - trigger.bottom - TRIGGER_GAP - VIEWPORT_PADDING
+  const roomAbove = trigger.top - TRIGGER_GAP - VIEWPORT_PADDING
+  const opensAbove = Math.min(menuHeight, MENU_MAX_HEIGHT) > roomBelow && roomAbove > roomBelow
+  const maxHeight = Math.min(
+    MENU_MAX_HEIGHT,
+    window.innerHeight - VIEWPORT_PADDING * 2,
+    Math.max(opensAbove ? roomAbove : roomBelow, MENU_MIN_HEIGHT),
+  )
+  const height = Math.min(menuHeight, maxHeight)
+  const top = opensAbove ? trigger.top - TRIGGER_GAP - height : trigger.bottom + TRIGGER_GAP
+  return {
+    maxHeight,
+    top: Math.max(VIEWPORT_PADDING, Math.min(top, window.innerHeight - VIEWPORT_PADDING - height)),
+  }
 }
 
 export function SelectMenu<Value extends string>({
@@ -62,28 +93,28 @@ export function SelectMenu<Value extends string>({
   const typeaheadTimerRef = useRef<number | null>(null)
   const selectedIndex = Math.max(0, options.findIndex(option => option.value === value))
   const selectedOption = options[selectedIndex]
-  const assignMenuRef = useCallback((node: HTMLDivElement | null) => {
-    menuRef.current = node
-    node?.querySelectorAll<HTMLButtonElement>('[role="option"]')[activeIndex]?.focus()
-  }, [activeIndex])
+  const positioned = position !== null
 
   const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current!
-    const rect = trigger.getBoundingClientRect()
-    const width = Math.max(rect.width, variant === 'compact' ? 320 : 220)
-    const viewportPadding = 12
+    const menu = menuRef.current!
+    const rect = triggerRef.current!.getBoundingClientRect()
+    const preferredWidth = Math.max(rect.width, variant === 'compact' ? 320 : 220)
+    const width = Math.min(preferredWidth, window.innerWidth - VIEWPORT_PADDING * 2)
     const left = align === 'end'
-      ? Math.max(viewportPadding, rect.right - width)
-      : Math.min(rect.left, window.innerWidth - width - viewportPadding)
+      ? rect.right - preferredWidth
+      : Math.min(rect.left, window.innerWidth - preferredWidth - VIEWPORT_PADDING)
+    // The heading wraps to the menu's width, so apply it before measuring the height.
+    menu.style.width = `${width}px`
     setPosition({
-      left: Math.max(viewportPadding, left),
-      top: rect.bottom + 7,
-      width: Math.min(width, window.innerWidth - viewportPadding * 2),
+      left: Math.max(VIEWPORT_PADDING, left),
+      width,
+      ...placeVertically(rect, fullMenuHeight(menu)),
     })
   }, [align, variant])
 
   const close = useCallback((restoreFocus = false) => {
     setOpen(false)
+    setPosition(null)
     typeaheadRef.current = ''
     if (restoreFocus) triggerRef.current?.focus()
   }, [])
@@ -96,6 +127,12 @@ export function SelectMenu<Value extends string>({
   useLayoutEffect(() => {
     if (open) updatePosition()
   }, [open, updatePosition])
+
+  // Focus waits for the final position, so the browser scrolls the option into view within the menu's final height.
+  useLayoutEffect(() => {
+    if (!positioned) return
+    menuRef.current!.querySelectorAll<HTMLButtonElement>('[role="option"]')[activeIndex]?.focus()
+  }, [activeIndex, positioned])
 
   useEffect(() => {
     if (!open) return
@@ -206,11 +243,11 @@ export function SelectMenu<Value extends string>({
         )}
         <ChevronDown className={open ? 'select-menu-chevron select-menu-chevron--open' : 'select-menu-chevron'} size={16} aria-hidden="true" />
       </button>
-      {open && position ? createPortal(
+      {open ? createPortal(
         <div
-          ref={assignMenuRef}
+          ref={menuRef}
           className={`select-menu-popover select-menu-popover--${variant}`}
-          style={position}
+          style={position ? { ...position, visibility: 'visible' } : { visibility: 'hidden' }}
           onKeyDown={handleOptionKeyDown}
         >
           {title || description ? (

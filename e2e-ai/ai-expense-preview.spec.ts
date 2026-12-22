@@ -84,6 +84,63 @@ async function enableFakeVoiceRecording(page: Page, permissionGranted = true) {
   }, permissionGranted)
 }
 
+// Opens a live link as someone whose name matches nobody in the activity, so AI entry has to ask who they are.
+async function openLiveActivityAsStranger(page: Page) {
+  const updatedAt = new Date().toISOString()
+  const names = ['Leo', 'Sam', 'Ana', 'Jin', 'Emma', 'Noah']
+  const friends = names.map(name => ({ id: `friend-${name}`, name, initials: name[0], color: '#d6e8dc' }))
+  const snapshot = {
+    version: 2,
+    sender: { id: 'me', name: 'Mia', initials: 'M', color: '#ead1b9' },
+    group: { id: 'group-tokyo', name: 'Tokyo trip', emoji: '✈', memberIds: ['me', ...friends.map(friend => friend.id)], currency: 'USD' },
+    friends,
+    expenses: [],
+  }
+  await page.route(`${aiPreviewURL}/rest/v1/rpc/load_shared_activity`, route => route.fulfill({
+    json: [{ code: 'A1B2C3D4E5', revision: 1, snapshot, updated_at: updatedAt }],
+  }))
+  await page.route(`${aiPreviewURL}/rest/v1/rpc/poll_shared_activity`, route => route.fulfill({
+    json: [{ code: 'A1B2C3D4E5', revision: 1, updated_at: updatedAt }],
+  }))
+  await page.goto(`./#live=A1B2C3D4E5.${'a'.repeat(64)}`)
+  await page.getByLabel('Display name').fill('Zoe')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Add expense' }).click()
+}
+
+for (const { device, viewport } of [
+  { device: 'a phone with browser toolbars showing', viewport: { width: 390, height: 664 } },
+  { device: 'a small phone', viewport: { width: 375, height: 553 } },
+  { device: 'a phone on its side', viewport: { width: 740, height: 330 } },
+]) {
+  test(`keeps every name reachable when voice entry asks who you are on ${device}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await openLiveActivityAsStranger(page)
+    await page.getByRole('tab', { name: 'Speak' }).click()
+    const trigger = page.getByRole('dialog').getByRole('button', { name: 'Choose who you are' })
+    await trigger.click()
+
+    const menu = page.locator('.select-menu-popover')
+    await menu.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
+    const bounds = (await menu.boundingBox())!
+    expect(bounds.y).toBeGreaterThanOrEqual(0)
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height)
+
+    const options = menu.getByRole('option')
+    await expect(options).toHaveCount(8)
+    for (const option of await options.all()) {
+      await option.scrollIntoViewIfNeeded()
+      // Fully on screen, and not clipped by the menu or its list.
+      await expect(option).toBeInViewport({ ratio: 0.99 })
+      // Its row is tall enough for its wrapped text, so names never overlap.
+      expect(await option.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0)
+    }
+    await menu.getByRole('option', { name: 'Noah' }).click()
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Selected identity: Noah' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible()
+  })
+}
+
 test('keeps manual expense entry first while offering text and voice alternatives', async ({ page }) => {
   await createPreviewActivity(page, 'manual')
   await expect(page.getByRole('tab', { name: 'Manual' })).toHaveAttribute('aria-selected', 'true')
