@@ -19,6 +19,7 @@ import { activityCurrency } from '../domain/currency'
 import { money } from '../domain/expenses'
 import type { ActivityGroup, Member } from '../domain/models'
 import { useLocalization } from '../i18n/LocalizationContext'
+import { AboutTally } from './AboutTally'
 import { Button, IconButton } from './Button'
 import { ExperimentalTag } from './ExperimentalTag'
 
@@ -132,12 +133,15 @@ export function FreshStart({ onCreate, onJoin }: { onCreate: () => void; onJoin:
   const { t } = useLocalization()
   return (
     <main className="fresh-start">
-      <div className="fresh-illustration"><span><Users size={32} /></span><i /><i /><i /></div>
-      <p className="fresh-kicker">{t('fresh.kicker')}</p>
-      <h1>{t('fresh.title')}</h1>
-      <p>{t('fresh.description')}</p>
-      <div className="fresh-actions"><Button variant="primary" className="fresh-button" onClick={onCreate}><Plus size={18} />{t('fresh.create')}</Button><Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button></div>
-      <div className="fresh-steps"><span><b>1</b>{t('fresh.stepName')}</span><span><b>2</b>{t('fresh.stepFriends')}</span><span><b>3</b>{t('fresh.stepSplit')}</span></div>
+      <div className="fresh-hero">
+        <div className="fresh-illustration"><span><Users size={32} /></span><i /><i /><i /></div>
+        <p className="fresh-kicker">{t('fresh.kicker')}</p>
+        <h1>{t('fresh.title')}</h1>
+        <p>{t('fresh.description')}</p>
+        <div className="fresh-actions"><Button variant="primary" className="fresh-button" onClick={onCreate}><Plus size={18} />{t('fresh.create')}</Button><Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button></div>
+        <div className="fresh-steps"><span><b>1</b>{t('fresh.stepName')}</span><span><b>2</b>{t('fresh.stepFriends')}</span><span><b>3</b>{t('fresh.stepSplit')}</span></div>
+      </div>
+      <AboutTally />
     </main>
   )
 }
