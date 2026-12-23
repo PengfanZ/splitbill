@@ -1,6 +1,6 @@
 # Tally MCP server
 
-Status: **step 1, published on npm as [`tally-splitbill-mcp`](../packages/tally-splitbill-mcp/README.md) 0.2.1.**
+Status: **step 1, published on npm as [`tally-splitbill-mcp`](../packages/tally-splitbill-mcp/README.md) 0.3.0.**
 - **Built:** the tools and flows marked in [Prototype status](#prototype-status), and the npm package. CI packs it for publishing; see [Releasing the npm package](#releasing-the-npm-package).
 - **In the app:** the experimental **Use with AI agents** guide, from the sidebar, a Live activity's Share menu, or `https://pengfanz.github.io/splitbill/#agents`.
 
@@ -184,7 +184,7 @@ Each tool saves immediately, as one revision, and returns what it saved, in a fo
 
 Every amount the tools take and return is in the activity's main currency. The tools can't add an expense in another currency or change an exchange rate; people do that in the app.
 
-When an expense was entered in another currency, `original` says what was typed. An `update_expense` that leaves the amount and split alone keeps it. One that changes either drops it, because the typed amount no longer matches. Package versions published before this change leave it behind, and Tally ignores it.
+When an expense was entered in another currency, `original` says what was typed. An `update_expense` that leaves the amount and split alone keeps it. One that changes either drops it, because the typed amount no longer matches. Package versions before 0.3.0 don't return `original`, and a change of amount through them leaves the typed amount behind, which Tally then ignores.
 
 ### Payment time
 

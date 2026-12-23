@@ -59,6 +59,8 @@ Then review the result in Tally. Your agent saves changes right away and tells y
 
 **Splits that don't divide evenly.** When an equal split leaves extra cents, some people pay 1 cent more, picked at random for each expense, as in the app.
 
+**Expenses in other currencies.** Your agent reads and saves amounts in the activity's main currency. For an expense entered in another currency, it also sees the amount that was typed. If your agent changes that expense's amount or split, the expense keeps only its main-currency amount. To add an expense in another currency or change an exchange rate, use Tally.
+
 Three prompts guide common jobs. In Claude Code they appear as slash commands such as `/mcp__tally__import-transactions`:
 
 - `import-transactions`: add the shared rows from a statement file.
