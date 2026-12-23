@@ -1,4 +1,6 @@
 export const DEFAULT_SUPABASE_CONNECT_ORIGIN = 'https://khneqfwvlspwfzdzpsyg.supabase.co'
+/** Exchange rates, requested only when an activity uses a second currency. */
+export const EXCHANGE_RATES_ORIGIN = 'https://api.frankfurter.dev'
 export const DEVELOPMENT_CONNECT_SOURCES = [
   'https://live-sharing.test',
   'http://127.0.0.1:*',
@@ -25,6 +27,7 @@ export function resolveSupabaseConnectOrigin(value?: string) {
 export function resolveConnectSources(value?: string, development = false, googleAnalytics = false) {
   return [
     resolveSupabaseConnectOrigin(value),
+    EXCHANGE_RATES_ORIGIN,
     ...(development ? DEVELOPMENT_CONNECT_SOURCES : []),
     ...(googleAnalytics ? ['https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'] : []),
   ].join(' ')
