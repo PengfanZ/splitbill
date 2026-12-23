@@ -236,6 +236,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .negative { color: var(--red) !important; }
 .settled { color: var(--muted) !important; }
 
+/* Set by theme-init.js when the app is about to show something other than the first screen. */
+[data-hide-first-screen] .built-in-first-screen { display: none; }
 .app-shell { min-height: 100vh; display: grid; grid-template-columns: 244px minmax(0, 1fr); }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 244px; background: var(--sidebar-surface); border-right: 1px solid var(--line); padding: 28px 18px 18px; display: flex; flex-direction: column; z-index: 30; backdrop-filter: blur(18px); }
 .sidebar-top { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 20px; }

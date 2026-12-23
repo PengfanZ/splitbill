@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolveConnectSources } from './src/security/contentSecurityPolicy'
+import { insertFirstScreen } from './src/firstScreen'
 import { googleMeasurementId } from './src/googleAnalytics'
 
 const appDescription = 'Split group expenses fairly for free—no account required, with optional live collaboration.'
@@ -17,6 +18,13 @@ function contentSecurityPolicyPlugin(supabaseUrl: string | undefined, developmen
   }
 }
 
+/** Only in builds: during development the app loads straight from source. */
+const firstScreenPlugin: Plugin = {
+  name: 'tally-first-screen',
+  apply: 'build',
+  transformIndexHtml: insertFirstScreen,
+}
+
 export default defineConfig(({ mode }) => {
   const fileEnvironment = loadEnv(mode, process.cwd(), '')
   const supabaseUrl = process.env.VITE_SUPABASE_URL ?? fileEnvironment.VITE_SUPABASE_URL
@@ -26,6 +34,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       contentSecurityPolicyPlugin(supabaseUrl, mode !== 'production' || process.env.TALLY_INCLUDE_DEV_CSP === 'true', googleAnalytics),
+      firstScreenPlugin,
       react(),
       VitePWA({
         strategies: 'injectManifest',
