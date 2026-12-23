@@ -228,6 +228,7 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
     initial: expense ? original?.currency ?? currency : lastUsedCurrency(group, activityExpenses),
     client: ratesClient,
   })
+  const inUse = currenciesInUse(group, activityExpenses)
   const foreign = entry.currency !== currency
   const formatTyped = (value: number) => foreign ? formatEntered(Math.abs(value), entry.currency, locale) : money(value, currency, locale)
   const [title, setTitle] = useState(expense?.title ?? '')
@@ -306,6 +307,14 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
     : createExactShares(members, exactShares)
   /** An expense as typed, turned into the main currency when it was typed in another one. */
   const toStoredExpense = (typed: Expense) => foreign && entry.rate !== null ? convertTypedExpense(typed, entry.currency, entry.rate, expense) : typed
+  // Every draft of a batch has the same currency and rate, so the first one that can't be saved holds up all of them.
+  const batchChecks = aiBatchDrafts.map(draft => checkEntry(entry, draft.amountCents / 100, group, activityExpenses))
+  const batchProblem = batchChecks.find(check => check.problem)?.problem ?? null
+  const batchCheck = {
+    mainAmount: entry.rate === null ? null : batchChecks.reduce((sum, check) => sum + check.mainAmount!, 0),
+    affected: entryCheck.affected,
+    problem: batchProblem,
+  }
   const previewId = editingBatchIndex === null ? expenseId : aiBatchIds[editingBatchIndex]
   const previewAmount = foreign && method === 'exact' ? exactTotal : numericAmount
   const preview = toStoredExpense({ id: previewId, groupId: group.id, title, amount: previewAmount, payerId, splitMethod: method, shares: typedShares(previewAmount, previewId), createdAt: '' })
@@ -366,11 +375,15 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
     if (nextDrafts.length === 0) setEntryMode('ai-text')
   }
 
+  /** Passes rates only when there are some, so saving in the main currency calls onSave as before. */
+  const saveOne = (saved: Expense, rates?: ExchangeRates) => rates ? onSave(saved, undefined, rates) : onSave(saved)
+
   const saveAiBatch = () => {
     const savedAt = createExpenseTimestamp()
-    const expenses = aiBatchDrafts.map((draft, index) => createExpenseFromAiDraft(group.id, draft, members, aiBatchIds[index], savedAt))
-    if (onSaveMany) onSaveMany(expenses)
-    else expenses.forEach(item => onSave(item))
+    const expenses = aiBatchDrafts.map((draft, index) => toStoredExpense(createExpenseFromAiDraft(group.id, draft, members, aiBatchIds[index], savedAt)))
+    const rates = entry.ratesToSave(savedAt)
+    if (onSaveMany) onSaveMany(expenses, ...(rates ? [rates] : []))
+    else expenses.forEach(item => saveOne(item, rates))
   }
 
   const submit = (event: FormEvent) => {
@@ -432,9 +445,10 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
           {receiptAvailable ? <button type="button" role="tab" aria-selected={entryMode === 'receipt'} className={entryMode === 'receipt' ? 'active' : ''} onClick={() => selectEntryTab('receipt')}><ReceiptText size={15} />{t('expense.receiptTab')}</button> : null}
         </div>
       ) : null}
-      {aiAvailable && (entryMode === 'ai-text' || entryMode === 'ai-voice') && onCurrentMemberChange ? (
+      {aiAvailable && (entryMode === 'ai-text' || entryMode === 'ai-voice') ? (
         <div className="ai-identity-control-row">
-          <ActivityIdentityControl memberId={currentMemberId} members={members} onChange={onCurrentMemberChange} variant="field" />
+          {onCurrentMemberChange ? <ActivityIdentityControl memberId={currentMemberId} members={members} onChange={onCurrentMemberChange} variant="field" /> : null}
+          {aiIdentityReady ? <EntryCurrencyMenu entry={entry} inUse={inUse} /> : null}
         </div>
       ) : null}
       {receiptAvailable && entryMode === 'receipt' && receiptClient ? (
@@ -444,7 +458,10 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
           members={members}
           onBackToManual={() => setEntryMode('manual')}
           onConfirmed={onReceiptConfirmed}
-          onSave={onSave}
+          onSave={saveOne}
+          activityExpenses={activityExpenses}
+          initialCurrency={entry.currency}
+          ratesClient={ratesClient}
           saving={saving}
         />
       ) : aiAvailable && (entryMode === 'ai-text' || entryMode === 'ai-voice') && !aiIdentityReady ? (
@@ -452,7 +469,7 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
       ) : aiAvailable && entryMode === 'ai-text' && aiExpenseClient && currentMemberId ? (
         <AiExpenseComposer
           client={aiExpenseClient}
-          currency={currency}
+          currency={entry.currency}
           members={members}
           viewerMemberId={currentMemberId}
           onClose={onClose}
@@ -461,7 +478,7 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
       ) : aiAvailable && entryMode === 'ai-voice' && aiExpenseClient && currentMemberId ? (
         <VoiceExpenseComposer
           client={aiExpenseClient}
-          currency={currency}
+          currency={entry.currency}
           members={members}
           viewerMemberId={currentMemberId}
           onClose={onClose}
@@ -471,16 +488,19 @@ export function ExpenseModal({ group, members: allMembers, expense, activityExpe
         <AiExpenseBatchReview
           currency={currency}
           drafts={aiBatchDrafts}
+          formatAmount={formatTyped}
           members={allMembers.map(member => ({ ...member, name: displayName(member) }))}
           onCancel={onClose}
           onEdit={editBatchDraft}
           onRemove={removeBatchDraft}
           onSave={saveAiBatch}
-          saving={saving || !batchMembersValid}
-        />
+          saving={saving || !batchMembersValid || batchProblem !== null}
+        >
+          <EntryRateLine entry={entry} check={batchCheck} />
+        </AiExpenseBatchReview>
       ) : entryMode === 'manual' ? <form className="expense-form" onSubmit={submit}>
         {aiDraftApplied ? <div className="split-note ai-draft-note" role="status"><Sparkles size={18} /><span><b>{t(editingBatchIndex === null ? 'expense.aiDraftReady' : 'expense.batchEditing', editingBatchIndex === null ? undefined : { current: editingBatchIndex + 1, total: aiBatchDrafts.length })}</b><small>{t(editingBatchIndex === null ? 'expense.aiDraftReview' : 'expense.batchEditingHelp')}</small></span></div> : null}
-        <div className="modal-amount-field"><label htmlFor={amountId}>{t('expense.amount')}</label><span className="modal-amount modal-amount--hero"><EntryCurrencyMenu entry={entry} inUse={currenciesInUse(group, activityExpenses)} /><input id={amountId} autoFocus value={amount} onChange={event => setAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={MAX_ACTIVITY_AMOUNT} step="0.01" placeholder="0.00" required /></span></div>
+        <div className="modal-amount-field"><label htmlFor={amountId}>{t('expense.amount')}</label><span className="modal-amount modal-amount--hero"><EntryCurrencyMenu entry={entry} inUse={inUse} fixed={editingBatchIndex !== null} /><input id={amountId} autoFocus value={amount} onChange={event => setAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={MAX_ACTIVITY_AMOUNT} step="0.01" placeholder="0.00" required /></span></div>
         <EntryRateLine entry={entry} check={entryCheck} />
         <label>{t('expense.description')}<input value={title} onChange={event => setTitle(event.target.value)} placeholder={t('expense.descriptionPlaceholder')} maxLength={200} required /></label>
         {editingBatchIndex === null ? <label>{t('categories.label')}<CategoryControl group={group} value={selectedCategoryId} onChange={id => {

@@ -33,13 +33,13 @@ beforeEach(() => {
 const saved = () => parseState(localStorage.getItem(STORAGE_KEY))
 const ratesClient = () => ({ latest: vi.fn().mockResolvedValue(latest) })
 
-function openLocal(group: ActivityGroup, expenses: Expense[], client = ratesClient()) {
+function openLocal(group: ActivityGroup, expenses: Expense[], client = ratesClient(), props: Parameters<typeof App>[0] = {}) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ groups: [group], friends: [maya], expenses, selectedGroupId: group.id }))
-  render(<App ratesClient={client} />)
+  render(<App ratesClient={client} {...props} />)
   return client
 }
 
-async function openLive(group: ActivityGroup, expenses: Expense[], client = ratesClient()) {
+async function openLive(group: ActivityGroup, expenses: Expense[], client = ratesClient(), props: Parameters<typeof App>[0] = {}) {
   let record = { code: credentials.code, revision: 1, snapshot: createSharedActivity(group, [CURRENT_USER, maya], expenses), updatedAt: '2026-12-22T00:00:00.000Z' }
   const live = {
     create: vi.fn(),
@@ -48,7 +48,7 @@ async function openLive(group: ActivityGroup, expenses: Expense[], client = rate
     update: vi.fn(async (_: unknown, snapshot: SharedActivity) => (record = { ...record, revision: record.revision + 1, snapshot })),
   }
   window.history.replaceState(null, '', new URL(buildLiveActivityUrl(credentials, 'https://pengfanz.github.io/splitbill/')).hash)
-  render(<App liveActivityClient={live as unknown as LiveActivityClient} ratesClient={client} />)
+  render(<App liveActivityClient={live as unknown as LiveActivityClient} ratesClient={client} {...props} />)
   await screen.findByText('Live · revision 1')
   return live
 }
@@ -245,5 +245,31 @@ describe('settling up in another currency', () => {
     expect(activity.group.rates!.values).toEqual(latest.values)
     expect(activity.expenses[0]).toMatchObject({ amount: 50, original: { currency: 'JPY', amount: 8087 } })
     if (live) expect(live.update).toHaveBeenCalledOnce()
+  })
+})
+
+describe('adding several described expenses in another currency', () => {
+  it.each(['local', 'live'])('saves the rates and every expense together (%s)', async kind => {
+    const user = userEvent.setup()
+    const draft = (title: string, amount: number) => ({ status: 'ready' as const, title, amountCents: amount * 100, payerId: 'me', splitMethod: 'equal' as const, participantIds: ['me', 'maya'], exactSharesCents: [] })
+    const aiExpenseClient = { parseBatch: vi.fn().mockResolvedValue({ status: 'ready_batch', drafts: [draft('Tea', 2400), draft('Taxi', 4800)] }) } as unknown as NonNullable<Parameters<typeof App>[0]>['aiExpenseClient']
+    // The new rate also applies to the ramen already there.
+    const live = kind === 'live' ? await openLive(trip, [ramen, hotel], undefined, { aiExpenseClient }) : null
+    if (!live) openLocal(trip, [ramen, hotel], undefined, { aiExpenseClient })
+    await user.click(screen.getAllByRole('button', { name: 'Add expense' })[0])
+    await user.click(screen.getByRole('tab', { name: 'Describe' }))
+    await user.type(screen.getByLabelText('Expense description'), 'I paid for tea and a taxi for Maya and me')
+    await user.click(screen.getByRole('button', { name: /Create draft/ }))
+    await screen.findByRole('button', { name: 'Save 2 expenses' })
+    await changeRate(user, '100')
+    await user.click(screen.getByRole('button', { name: 'Save 2 expenses' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const activity = live ? live.update.mock.calls[0][1] : { group: saved().groups[0], expenses: saved().expenses }
+    expect(activity.group.rates!.values.JPY).toBe(100)
+    expect(activity.expenses.map(item => [item.title, item.amount]).sort()).toEqual([['Hotel', 100], ['Ramen dinner', 80], ['Taxi', 48], ['Tea', 24]])
+    if (live) {
+      expect(live.update).toHaveBeenCalledOnce()
+      expect(isSharedActivity(activity)).toBe(true)
+    }
   })
 })

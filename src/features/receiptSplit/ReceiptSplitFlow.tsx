@@ -16,13 +16,18 @@ import { Avatar } from '../../components/AppShell'
 import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
-import { activityCurrency, currencyLabel, currencySymbol } from '../../domain/currency'
+import { activityCurrency, currencySymbol, type CurrencyCode } from '../../domain/currency'
+import { convertTypedExpense, currenciesInUse, formatEntered } from '../../domain/exchange'
 import { createExpenseTimestamp, money } from '../../domain/expenses'
 import { makeId } from '../../domain/members'
 import { activeActivityMembers } from '../../domain/memberRemoval'
-import type { ActivityGroup, Expense, Member } from '../../domain/models'
+import type { ActivityGroup, ExchangeRates, Expense, Member } from '../../domain/models'
 import { useLocalization } from '../../i18n/LocalizationContext'
 import type { Translate } from '../../i18n/localization'
+import { EntryCurrencyMenu, EntryRateLine } from '../exchangeRates/EntryCurrencyControls'
+import { checkEntry } from '../exchangeRates/entryCheck'
+import { exchangeRatesClient, type RatesClient } from '../exchangeRates/ratesApi'
+import { useEntryCurrency } from '../exchangeRates/useEntryCurrency'
 import { prepareReceiptImage } from './receiptImage'
 import { ReceiptApiError, type ReceiptClient } from './receiptApi'
 import {
@@ -37,6 +42,7 @@ import {
   addUnrecognizedReceiptItem,
   MAX_RECEIPT_CHARGES,
   MAX_RECEIPT_ITEMS,
+  receiptCurrency,
   reconcileReceipt,
   type ReceiptDraft,
 } from './receiptContract'
@@ -47,8 +53,13 @@ type ReceiptSplitFlowProps = {
   client: Pick<ReceiptClient, 'parse'>
   group: ActivityGroup
   members: Member[]
+  activityExpenses?: Expense[]
+  /** The currency to start with when the receipt doesn't show one. */
+  initialCurrency?: CurrencyCode
+  ratesClient?: RatesClient
   onBackToManual: () => void
-  onSave: (expense: Expense) => void
+  /** `rates` are the activity's new exchange rates, when saving this receipt adds or changes any. */
+  onSave: (expense: Expense, rates?: ExchangeRates) => void
   onConfirmed?: () => void
   saving?: boolean
 }
@@ -133,6 +144,9 @@ export function ReceiptSplitFlow({
   client,
   group,
   members: allMembers,
+  activityExpenses = [],
+  initialCurrency = activityCurrency(group),
+  ratesClient = exchangeRatesClient,
   onBackToManual,
   onConfirmed,
   onSave,
@@ -140,7 +154,10 @@ export function ReceiptSplitFlow({
 }: ReceiptSplitFlowProps) {
   const { locale, t } = useLocalization()
   const members = useMemo(() => activeActivityMembers(group, allMembers), [group, allMembers])
-  const activityCurrencyCode = activityCurrency(group)
+  const entry = useEntryCurrency({ group, initial: initialCurrency, client: ratesClient })
+  const foreign = entry.currency !== entry.main
+  const symbol = currencySymbol(entry.currency, locale)
+  const formatCents = (cents: number) => foreign ? formatEntered(Math.abs(cents) / 100, entry.currency, locale) : money(cents / 100, entry.main, locale)
   const cameraInput = useRef<HTMLInputElement>(null)
   const libraryInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<ReceiptStep>('capture')
@@ -166,11 +183,11 @@ export function ReceiptSplitFlow({
   ]
 
   const reconciliation = draft ? reconcileReceipt(draft) : null
-  const currencyMatches = !draft?.currency || draft.currency === activityCurrencyCode
+  const checkTotal = (cents: number) => checkEntry(entry, cents / 100, group, activityExpenses)
   const reviewReady = Boolean(
     draft
     && reconciliation?.matches
-    && currencyMatches
+    && checkTotal(draft.totalCents).problem === null
     && (!draft.unresolvedLines.length || unresolvedConfirmed),
   )
   const allItemsAssigned = Boolean(draft?.items.every(item => (assignments[item.id]?.length ?? 0) > 0))
@@ -206,7 +223,8 @@ export function ReceiptSplitFlow({
     setStep('reading')
     try {
       const image = await prepareReceiptImage(file)
-      const result = await client.parse({ image, locale, currency: activityCurrencyCode })
+      const result = await client.parse({ image, locale, currency: entry.currency })
+      entry.setCurrency(receiptCurrency(result, entry.currency))
       setDraft(result)
       setTitle(result.merchant?.trim() || t('receipt.title'))
       setCharges(chargeSettings(result))
@@ -289,15 +307,17 @@ export function ReceiptSplitFlow({
 
   const validPayer = members.some(member => member.id === payerId)
   const saveReceipt = () => {
+    const createdAt = createExpenseTimestamp()
     const expense = createExpenseFromReceiptSplit({
-      createdAt: createExpenseTimestamp(),
+      createdAt,
       groupId: group.id,
       id: expenseId,
       payerId,
       result: split!,
       title,
     })
-    onSave(expense)
+    const rates = entry.ratesToSave(createdAt)
+    onSave(foreign ? convertTypedExpense(expense, entry.currency, entry.rate!) : expense, ...(rates ? [rates] : []))
     onConfirmed?.()
   }
 
@@ -358,7 +378,7 @@ export function ReceiptSplitFlow({
           <div><h3>{t('receipt.reviewTitle')}</h3><p>{t('receipt.reviewHelp')}</p></div>
         </div>
         <section className="receipt-review-section">
-          <header><h4>{t('receipt.items')}</h4><strong>{money(activeReconciliation.itemsCents / 100, activityCurrencyCode, locale)}</strong></header>
+          <header><h4>{t('receipt.items')}</h4><strong>{formatCents(activeReconciliation.itemsCents)}</strong></header>
           <div className="receipt-review-list">
             {activeDraft.items.map(item => {
               const expanded = expandedItemId === item.id
@@ -367,53 +387,53 @@ export function ReceiptSplitFlow({
                   <div className="receipt-line-main">
                     <span className="receipt-line-index">{item.quantity > 1 ? item.quantity : <ReceiptText size={15} />}</span>
                     <input aria-label={t('receipt.itemName')} value={item.name} onChange={event => updateItem(item.id, current => ({ ...current, name: event.target.value }))} />
-                    <span className="receipt-money-input"><i>{currencySymbol(activityCurrencyCode, locale)}</i><ReceiptMoneyInput ariaLabel={t('receipt.itemAmount', { name: item.name })} min={0} valueCents={item.totalCents} onValueChange={value => updateItem(item.id, current => ({ ...current, totalCents: centsFromInput(value) }))} /></span>
+                    <span className="receipt-money-input"><i>{symbol}</i><ReceiptMoneyInput ariaLabel={t('receipt.itemAmount', { name: item.name })} min={0} valueCents={item.totalCents} onValueChange={value => updateItem(item.id, current => ({ ...current, totalCents: centsFromInput(value) }))} /></span>
                     {item.details.length || item.sourceLines.length ? <button type="button" className={`receipt-detail-toggle${expanded ? ' is-open' : ''}`} aria-label={t(expanded ? 'receipt.hideDetails' : 'receipt.showDetails', { name: item.name })} onClick={() => setExpandedItemId(expanded ? null : item.id)}><ChevronDown size={17} /></button> : null}
                   </div>
-                  {expanded ? <div className="receipt-line-details">{item.details.map((detail, index) => <span key={`${detail.kind}-${index}`}><b>•</b>{detail.label}{detail.amountCents === null ? null : <em>{money(detail.amountCents / 100, activityCurrencyCode, locale)}</em>}</span>)}{item.sourceLines.map((line, index) => <small key={`${line}-${index}`}>{line}</small>)}</div> : null}
+                  {expanded ? <div className="receipt-line-details">{item.details.map((detail, index) => <span key={`${detail.kind}-${index}`}><b>•</b>{detail.label}{detail.amountCents === null ? null : <em>{formatCents(detail.amountCents)}</em>}</span>)}{item.sourceLines.map((line, index) => <small key={`${line}-${index}`}>{line}</small>)}</div> : null}
                 </article>
               )
             })}
           </div>
         </section>
         {activeDraft.charges.length ? <section className="receipt-review-section">
-          <header><h4>{t('receipt.charges')}</h4><strong>{money(activeReconciliation.chargesCents / 100, activityCurrencyCode, locale)}</strong></header>
+          <header><h4>{t('receipt.charges')}</h4><strong>{formatCents(activeReconciliation.chargesCents)}</strong></header>
           <div className="receipt-charge-list">
-            {activeDraft.charges.map(charge => <label key={charge.id}><span>{charge.label}{charge.rateBasisPoints === null ? null : <small>{charge.rateBasisPoints / 100}%</small>}</span><span className="receipt-money-input"><i>{currencySymbol(activityCurrencyCode, locale)}</i><ReceiptMoneyInput ariaLabel={t('receipt.chargeAmount', { name: charge.label })} valueCents={charge.amountCents} onValueChange={value => updateCharge(charge.id, Math.round(Number(value || 0) * 100))} /></span></label>)}
+            {activeDraft.charges.map(charge => <label key={charge.id}><span>{charge.label}{charge.rateBasisPoints === null ? null : <small>{charge.rateBasisPoints / 100}%</small>}</span><span className="receipt-money-input"><i>{symbol}</i><ReceiptMoneyInput ariaLabel={t('receipt.chargeAmount', { name: charge.label })} valueCents={charge.amountCents} onValueChange={value => updateCharge(charge.id, Math.round(Number(value || 0) * 100))} /></span></label>)}
           </div>
         </section> : null}
         <section className={`receipt-totals${activeReconciliation.matches ? '' : ' receipt-totals--mismatch'}`}>
-          <label><span>{t('receipt.subtotal')}</span><span className="receipt-money-input"><i>{currencySymbol(activityCurrencyCode, locale)}</i><ReceiptMoneyInput ariaLabel={t('receipt.subtotal')} min={0} valueCents={activeDraft.subtotalCents} onValueChange={value => setDraft(current => ({ ...current!, subtotalCents: centsFromInput(value) }))} /></span></label>
-          <label><span>{t('receipt.total')}</span><span className="receipt-money-input"><i>{currencySymbol(activityCurrencyCode, locale)}</i><ReceiptMoneyInput ariaLabel={t('receipt.total')} min={0} valueCents={activeDraft.totalCents} onValueChange={value => setDraft(current => ({ ...current!, totalCents: centsFromInput(value) }))} /></span></label>
-          <p><span>{t('receipt.calculated')}</span><strong>{money(activeReconciliation.calculatedTotalCents / 100, activityCurrencyCode, locale)}</strong></p>
+          <label><span>{t('receipt.subtotal')}</span><span className="receipt-money-input"><i>{symbol}</i><ReceiptMoneyInput ariaLabel={t('receipt.subtotal')} min={0} valueCents={activeDraft.subtotalCents} onValueChange={value => setDraft(current => ({ ...current!, subtotalCents: centsFromInput(value) }))} /></span></label>
+          <div className="receipt-total-row"><span>{t('receipt.total')}</span><span className="receipt-money-input"><EntryCurrencyMenu entry={entry} inUse={currenciesInUse(group, activityExpenses)} /><ReceiptMoneyInput ariaLabel={t('receipt.total')} min={0} valueCents={activeDraft.totalCents} onValueChange={value => setDraft(current => ({ ...current!, totalCents: centsFromInput(value) }))} /></span></div>
+          <p><span>{t('receipt.calculated')}</span><strong>{formatCents(activeReconciliation.calculatedTotalCents)}</strong></p>
         </section>
         {!activeReconciliation.matches ? <div className="receipt-reconciliation" role="alert">
           {activeReconciliation.subtotalDifferenceCents !== 0 ? <div className="receipt-reconciliation-issue">
             <AlertCircle size={18} />
             <span>
               <b>{t(activeReconciliation.subtotalDifferenceCents > 0 ? 'receipt.itemsShort' : 'receipt.itemsOver', {
-                amount: money(Math.abs(activeReconciliation.subtotalDifferenceCents) / 100, activityCurrencyCode, locale),
+                amount: formatCents(activeReconciliation.subtotalDifferenceCents),
               })}</b>
               <small>{t(activeReconciliation.subtotalDifferenceCents > 0 ? 'receipt.itemsShortHelp' : 'receipt.itemsOverHelp')}</small>
             </span>
             {activeReconciliation.subtotalDifferenceCents > 0 && activeDraft.items.length < MAX_RECEIPT_ITEMS ? <Button onClick={addMissingItem}>{t('receipt.addMissingItem', {
-              amount: money(activeReconciliation.subtotalDifferenceCents / 100, activityCurrencyCode, locale),
+              amount: formatCents(activeReconciliation.subtotalDifferenceCents),
             })}</Button> : null}
           </div> : null}
           {activeReconciliation.chargeDifferenceCents !== 0 ? <div className="receipt-reconciliation-issue">
             <AlertCircle size={18} />
             <span>
               <b>{t(activeReconciliation.chargeDifferenceCents > 0 ? 'receipt.chargesShort' : 'receipt.chargesOver', {
-                amount: money(Math.abs(activeReconciliation.chargeDifferenceCents) / 100, activityCurrencyCode, locale),
+                amount: formatCents(activeReconciliation.chargeDifferenceCents),
               })}</b>
               <small>{t(activeReconciliation.chargeDifferenceCents > 0 ? 'receipt.chargesShortHelp' : 'receipt.chargesOverHelp')}</small>
             </span>
             {activeReconciliation.chargeDifferenceCents > 0 && activeDraft.charges.length < MAX_RECEIPT_CHARGES ? <Button onClick={addMissingCharge}>{t('receipt.addMissingCharge', {
-              amount: money(activeReconciliation.chargeDifferenceCents / 100, activityCurrencyCode, locale),
+              amount: formatCents(activeReconciliation.chargeDifferenceCents),
             })}</Button> : null}
           </div> : null}
         </div> : null}
-        {!currencyMatches ? <div className="receipt-warning" role="alert"><AlertCircle size={18} />{t('receipt.currencyMismatch', { receiptCurrency: currencyLabel(activeDraft.currency!, locale), activityCurrency: currencyLabel(activityCurrencyCode, locale) })}</div> : null}
+        <EntryRateLine entry={entry} check={checkTotal(activeDraft.totalCents)} />
         {activeDraft.unresolvedLines.length ? <div className="receipt-unresolved"><b>{t('receipt.unresolved')}</b>{activeDraft.unresolvedLines.map(line => <small key={line}>{line}</small>)}<label><input type="checkbox" checked={unresolvedConfirmed} onChange={event => setUnresolvedConfirmed(event.target.checked)} />{t('receipt.unresolvedConfirm')}</label></div> : null}
         <div className="modal-actions receipt-modal-actions"><Button onClick={resetCapture}><ArrowLeft size={16} />{t('receipt.tryAgain')}</Button><Button variant="primary" disabled={!reviewReady} onClick={() => { setAssignmentIndex(0); setStep('assign') }}>{t('receipt.continueAssign')}</Button></div>
       </div>
@@ -433,7 +453,7 @@ export function ReceiptSplitFlow({
         </div>
         <div className="receipt-assignment-list">
           <article key={item.id}>
-            <header><span><b>{item.name}</b>{item.quantity > 1 ? <small>{t('receipt.quantity', { quantity: item.quantity })}</small> : null}</span><strong>{money(item.totalCents / 100, activityCurrencyCode, locale)}</strong></header>
+            <header><span><b>{item.name}</b>{item.quantity > 1 ? <small>{t('receipt.quantity', { quantity: item.quantity })}</small> : null}</span><strong>{formatCents(item.totalCents)}</strong></header>
             <div className="receipt-assignment-shortcuts">
               <button type="button" className={selected.length === members.length ? 'is-selected' : ''} onClick={() => assignEveryone(item.id)}>{t('receipt.everyone')}</button>
               <button type="button" disabled={!selected.length} onClick={() => clearAssignment(item.id)}>{t('receipt.clear')}</button>
@@ -452,6 +472,7 @@ export function ReceiptSplitFlow({
 
   const chargedTipIncluded = activeDraft.charges.some(charge => charge.type === 'tip')
   const confirmedSplit = split!
+  const confirmedCheck = checkTotal(confirmedSplit.totalCents)
   const participantTotals = confirmedSplit.members.filter(member => member.totalCents > 0)
   return (
     <div className="receipt-flow receipt-confirm">
@@ -461,17 +482,18 @@ export function ReceiptSplitFlow({
         {!validPayer ? <p role="alert" className="form-error">{t('members.changed')}</p> : null}
         <label>{t('receipt.paidBy')}<SelectMenu value={payerId} options={payerOptions} onChange={setPayerId} ariaLabel={t('receipt.paidBy')} menuLabel={t('receipt.paidBy')} /></label>
       </div>
-      {charges.length ? <section className="receipt-charge-methods"><h4>{t('receipt.extraCharges')}</h4>{charges.map(charge => <label key={charge.id}><span><b>{charge.label}</b><small>{money(charge.amountCents / 100, activityCurrencyCode, locale)}</small></span><SelectMenu value={charge.allocationMethod} options={chargeMethodOptions} onChange={method => setChargeMethod(charge.id, method)} ariaLabel={`${charge.label} ${t('receipt.extraCharges')}`} menuLabel={t('receipt.extraCharges')} /></label>)}</section> : null}
+      {charges.length ? <section className="receipt-charge-methods"><h4>{t('receipt.extraCharges')}</h4>{charges.map(charge => <label key={charge.id}><span><b>{charge.label}</b><small>{formatCents(charge.amountCents)}</small></span><SelectMenu value={charge.allocationMethod} options={chargeMethodOptions} onChange={method => setChargeMethod(charge.id, method)} ariaLabel={`${charge.label} ${t('receipt.extraCharges')}`} menuLabel={t('receipt.extraCharges')} /></label>)}</section> : null}
       <section className="receipt-tip-field"><label><span><b>{t('receipt.tip')}</b><small>{chargedTipIncluded ? t('receipt.tipAlreadyIncluded') : t('receipt.tipHelp')}</small></span><span className="receipt-tip-input"><input aria-label={t('receipt.tipPercent')} type="number" inputMode="decimal" min="0" max="100" step="0.5" disabled={chargedTipIncluded} value={tipPercent} onChange={event => setTipPercent(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} onFocus={selectInputContents} /><i>%</i></span></label></section>
       <section className={`receipt-person-totals${participantTotals.length > 4 ? ' receipt-person-totals--scrollable' : ''}`}>
         {participantTotals.map(total => {
           const member = members.find(candidate => candidate.id === total.memberId)!
-          return <article key={member.id}><header><span><Avatar member={member} size="sm" /><b>{member.name}</b></span><strong>{money(total.totalCents / 100, activityCurrencyCode, locale)}</strong></header><p><span>{t('receipt.food')} <b>{money(total.foodCents / 100, activityCurrencyCode, locale)}</b></span><span>{t('receipt.taxAndCharges')} <b>{money(total.chargeCents / 100, activityCurrencyCode, locale)}</b></span></p></article>
+          return <article key={member.id}><header><span><Avatar member={member} size="sm" /><b>{member.name}</b></span><strong>{formatCents(total.totalCents)}</strong></header><p><span>{t('receipt.food')} <b>{formatCents(total.foodCents)}</b></span><span>{t('receipt.taxAndCharges')} <b>{formatCents(total.chargeCents)}</b></span></p></article>
         })}
-        <footer><span>{t('receipt.personTotal')}</span><strong>{money(confirmedSplit.totalCents / 100, activityCurrencyCode, locale)}</strong></footer>
+        <footer><span>{t('receipt.personTotal')}</span><strong>{formatCents(confirmedSplit.totalCents)}</strong></footer>
       </section>
+      <EntryRateLine entry={entry} check={confirmedCheck} />
       <div className="split-note receipt-ai-note"><ShieldCheck size={18} /><span>{t('receipt.aiReviewNote')}</span></div>
-      <div className="modal-actions receipt-modal-actions"><Button onClick={() => setStep('assign')}><ArrowLeft size={16} />{t('receipt.backToDishes')}</Button><Button variant="primary" disabled={!split || !title.trim() || !validPayer || saving} onClick={saveReceipt}>{t('receipt.save')}</Button></div>
+      <div className="modal-actions receipt-modal-actions"><Button onClick={() => setStep('assign')}><ArrowLeft size={16} />{t('receipt.backToDishes')}</Button><Button variant="primary" disabled={!split || !title.trim() || !validPayer || confirmedCheck.problem !== null || saving} onClick={saveReceipt}>{t('receipt.save')}</Button></div>
     </div>
   )
 }

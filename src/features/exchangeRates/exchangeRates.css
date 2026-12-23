@@ -59,3 +59,10 @@
 .settlement-status b { color: var(--ink); font-size: 14px; }
 .settlement-status--full b { color: var(--green); }
 .settlement-status small { color: var(--muted); font-size: 13px; }
+
+.entry-currency-fixed { padding: 0 5px; display: inline-flex; align-items: center; gap: 5px; }
+.entry-currency-fixed b { color: var(--ink); font-size: 14px; }
+.ai-identity-control-row > .select-menu-trigger--inline { height: 47px; border: 1px solid var(--field-border); padding: 0 12px; background: var(--surface-solid); }
+.ai-identity-control-row > .select-menu-trigger--inline i { font-style: normal; }
+.receipt-total-row > .receipt-money-input .select-menu-trigger--inline { min-height: 36px; }
+.receipt-total-row { grid-template-columns: minmax(0, 1fr) minmax(118px, auto); }

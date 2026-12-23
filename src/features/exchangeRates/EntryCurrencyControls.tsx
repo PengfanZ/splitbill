@@ -10,10 +10,12 @@ import type { EntryCheck } from './entryCheck'
 import { RateField, rateFromText, rateLabel, rateText } from './RateField'
 import type { EntryCurrency } from './useEntryCurrency'
 
-/** The currency symbol beside an amount, as a button that changes the currency it is entered in. */
-export function EntryCurrencyMenu({ entry, inUse }: { entry: EntryCurrency; inUse: CurrencyCode[] }) {
+/** The currency symbol beside an amount, as a button that changes the currency it is entered in, unless that is fixed. */
+export function EntryCurrencyMenu({ entry, inUse, fixed = false }: { entry: EntryCurrency; inUse: CurrencyCode[]; fixed?: boolean }) {
   const { locale, t } = useLocalization()
   const symbol = currencySymbol(entry.currency, locale)
+  const value = <><i>{symbol}</i>{entry.currency === entry.main || symbol === entry.currency ? null : <b>{entry.currency}</b>}</>
+  if (fixed) return <span className="entry-currency-fixed">{value}</span>
   return (
     <SelectMenu
       variant="inline"
@@ -25,7 +27,7 @@ export function EntryCurrencyMenu({ entry, inUse }: { entry: EntryCurrency; inUs
       onChange={entry.setCurrency}
       ariaLabel={t('entryCurrency.choose', { currency: currencyLabel(entry.currency, locale) })}
       menuLabel={t('entryCurrency.menu')}
-      renderValue={() => <><i>{symbol}</i>{entry.currency === entry.main || symbol === entry.currency ? null : <b>{entry.currency}</b>}</>}
+      renderValue={() => value}
     />
   )
 }

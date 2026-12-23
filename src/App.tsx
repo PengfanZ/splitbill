@@ -539,14 +539,15 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     setModal(null)
   }
 
-  const addExpenses = async (expenses: Expense[]) => {
+  const addExpenses = async (expenses: Expense[], rates?: ExchangeRates) => {
     /* v8 ignore next -- The validated batch result and disabled empty review action enforce this invariant. */
     if (expenses.length === 0) return
     if (liveActivity) {
+      const current = rates ? applyExchangeRates(liveActivity, rates) : liveActivity
       const saved = await live.save(
-        { ...liveActivity, expenses: [...expenses, ...liveActivity.expenses] },
+        { ...current, expenses: [...expenses, ...current.expenses] },
         t('live.addedExpenses', { count: expenses.length }),
-        JSON.stringify(['add-expenses', expenses.map(item => [item.title, item.amount, item.payerId, item.splitMethod, item.shares])]),
+        JSON.stringify(['add-expenses', expenses.map(item => [item.title, item.amount, item.payerId, item.splitMethod, item.shares, ...currencyKey(item)]), ...(rates ? [rates.values] : [])]),
       )
       if (saved) {
         analyticsClient?.track('expense_added', 'live', locale)
@@ -554,7 +555,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
       }
       return
     }
-    setState(current => addLocalExpenses(current, expenses))
+    setState(current => addLocalExpenses(rates ? applyLocalExchangeRates(current, expenses[0].groupId, rates) : current, expenses))
     analyticsClient?.track('expense_added', 'local', locale)
     setActivityFeedback({ groupId: expenses[0].groupId, message: t('feedback.addedExpenses', { count: expenses.length }) })
     closeExpenseModal()

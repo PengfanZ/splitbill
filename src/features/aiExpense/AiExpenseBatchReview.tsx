@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Pencil, Sparkles, Trash2, Users } from 'lucide-react'
 import { Avatar } from '../../components/AppShell'
 import { Button } from '../../components/Button'
@@ -8,8 +9,10 @@ import { useLocalization } from '../../i18n/LocalizationContext'
 import type { AiExpenseReadyDraft } from './aiExpenseContract'
 
 export function AiExpenseBatchReview({
+  children,
   currency,
   drafts,
+  formatAmount,
   members,
   onCancel,
   onEdit,
@@ -17,8 +20,12 @@ export function AiExpenseBatchReview({
   onSave,
   saving,
 }: {
+  /** Shown under the drafts, such as the exchange rate they use. */
+  children?: ReactNode
   currency: CurrencyCode
   drafts: AiExpenseReadyDraft[]
+  /** How to write amounts that aren't in `currency`. */
+  formatAmount?: (amount: number) => string
   members: Member[]
   onCancel: () => void
   onEdit: (index: number) => void
@@ -48,7 +55,7 @@ export function AiExpenseBatchReview({
               <div className="ai-batch-card-body">
                 <div className="ai-batch-card-heading">
                   <b>{draft.title}</b>
-                  <strong>{money(draft.amountCents / 100, currency, locale)}</strong>
+                  <strong>{formatAmount ? formatAmount(draft.amountCents / 100) : money(draft.amountCents / 100, currency, locale)}</strong>
                 </div>
                 <p>
                   {payer ? <Avatar member={payer} size="sm" /> : null}
@@ -66,6 +73,7 @@ export function AiExpenseBatchReview({
         })}
       </ol>
 
+      {children}
       <div className="split-note ai-privacy-note">
         <Sparkles size={18} />
         <span>{t('expense.batchNothingSaved')}</span>

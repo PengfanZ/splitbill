@@ -279,18 +279,17 @@ describe('receipt split flow', () => {
     expect(screen.getByRole('button', { name: 'Assign dishes' })).toBeEnabled()
   })
 
-  it('requires acknowledgment of unresolved lines and blocks a currency mismatch', async () => {
+  it('requires acknowledgment of unresolved lines', async () => {
     const needsReview = {
       ...receiptDraftFixture,
-      currency: 'CNY' as const,
       unresolvedLines: ['Mystery fee 1.00'],
     }
     const { container } = renderFlow({ draft: needsReview, locale: 'zh-CN' })
     const user = await uploadReceipt(container)
     expect(await screen.findByText('Mystery fee 1.00')).toBeVisible()
-    expect(screen.getByText(/活动使用美元/)).toBeVisible()
-    await user.click(screen.getByRole('checkbox'))
     expect(screen.getByRole('button', { name: '分配菜品' })).toBeDisabled()
+    await user.click(screen.getByRole('checkbox'))
+    expect(screen.getByRole('button', { name: '分配菜品' })).toBeEnabled()
   })
 
   it('shows actionable capture errors and supports retry', async () => {
