@@ -302,6 +302,21 @@ describe('without a rate', () => {
     expect(saved().rates!.values).toEqual({ JPY: 160 })
   })
 
+  it('shows no main-currency shares until there is a rate', async () => {
+    setup({ group: { ...trip, rates: undefined }, ratesClient: offline() })
+    const user = userEvent.setup()
+    await fill(user, '4800')
+    await pickCurrency(user, 'Japanese yen')
+    await user.click(screen.getByRole('button', { name: /^Split/ }))
+    await user.click(screen.getByRole('button', { name: 'Split method' }))
+    await user.click(screen.getByRole('option', { name: 'Exact amounts' }))
+    await user.type(screen.getByLabelText('Maya share'), '4800')
+    expect(await screen.findByText('Couldn’t get the exchange rate')).toBeVisible()
+    expect(screen.queryByText('$4,800.00')).not.toBeInTheDocument()
+    await user.type(rateField(), '160')
+    expect(screen.getAllByText('$30.00').length).toBeGreaterThan(0)
+  })
+
   it('can try again', async () => {
     const ratesClient = { latest: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(latest) }
     const { user } = setup({ ratesClient })
