@@ -1,0 +1,5 @@
+balances
+me 23449.5000
+maya -23449.5000
+suggested payments
+maya -> me 23449.5

@@ -1,0 +1,62 @@
+# csv everyone en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+settlement,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,Settlement payment,,,Maya,Maya,,,,-80.00,Maya,Alex,CNY,,payment
+settlement,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,Settlement payment,,,Maya,Alex,,,,80.00,Maya,Alex,CNY,,payment
+expense,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Alex,128.60,428.60,300.00,,,,CNY,exact,hotpot-dinner
+expense,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Maya,180.00,0.00,-180.00,,,,CNY,exact,hotpot-dinner
+expense,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Leo,120.00,0.00,-120.00,,,,CNY,exact,hotpot-dinner
+expense,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",General,66.00,Leo,Alex,22.00,0.00,-22.00,,,,CNY,equal,tea
+expense,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",General,66.00,Leo,Maya,22.00,0.00,-22.00,,,,CNY,equal,tea
+expense,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",General,66.00,Leo,Leo,22.00,66.00,44.00,,,,CNY,equal,tea
+# csv one person en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+settlement,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,Settlement payment,,,Maya,Alex,,,,80.00,Maya,Alex,CNY,,payment
+expense,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Alex,128.60,428.60,300.00,,,,CNY,exact,hotpot-dinner
+expense,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",General,66.00,Leo,Alex,22.00,0.00,-22.00,,,,CNY,equal,tea
+# summary en
+Tally summary — 成都, "吃喝"
+Total spent: ¥494.60
+
+Expenses
+• 火锅 — ¥428.60, paid by Alex (exact split)
+• Tea, snacks — ¥66.00, paid by Leo (split equally)
+
+Recorded settlements
+• Maya paid Alex ¥80.00
+
+Suggested payments
+• Maya pays Alex ¥122.00
+• Leo pays Alex ¥76.00
+
+Shared from Tally · https://pengfanz.github.io/splitbill/
+# csv everyone zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+还款,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,还款记录,,,Maya,Maya,,,,-80.00,Maya,Alex,CNY,,payment
+还款,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,还款记录,,,Maya,Alex,,,,80.00,Maya,Alex,CNY,,payment
+支出,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Alex,128.60,428.60,300.00,,,,CNY,指定金额,hotpot-dinner
+支出,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Maya,180.00,0.00,-180.00,,,,CNY,指定金额,hotpot-dinner
+支出,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Leo,120.00,0.00,-120.00,,,,CNY,指定金额,hotpot-dinner
+支出,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",通用,66.00,Leo,Alex,22.00,0.00,-22.00,,,,CNY,平均分摊,tea
+支出,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",通用,66.00,Leo,Maya,22.00,0.00,-22.00,,,,CNY,平均分摊,tea
+支出,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",通用,66.00,Leo,Leo,22.00,66.00,44.00,,,,CNY,平均分摊,tea
+# csv one person zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+还款,2026-10-03T12:00:00.000Z,2026-10-03T12:00:00.000Z,,还款记录,,,Maya,Alex,,,,80.00,Maya,Alex,CNY,,payment
+支出,2026-10-02T12:30:00.000Z,2026-10-02T12:30:00.000Z,,火锅,火锅,428.60,Alex,Alex,128.60,428.60,300.00,,,,CNY,指定金额,hotpot-dinner
+支出,2026-10-02T07:10:00.000Z,2026-10-02T07:10:00.000Z,,"Tea, snacks",通用,66.00,Leo,Alex,22.00,0.00,-22.00,,,,CNY,平均分摊,tea
+# summary zh-CN
+Tally 总结 — 成都, "吃喝"
+总支出：¥494.60
+
+支出记录
+• 火锅 — ¥428.60，由 Alex 付款（指定金额）
+• Tea, snacks — ¥66.00，由 Leo 付款（平均分摊）
+
+已记录的还款
+• Maya 向 Alex 支付 ¥80.00
+
+建议付款
+• Maya 向 Alex 支付 ¥122.00
+• Leo 向 Alex 支付 ¥76.00
+
+通过 Tally 分享 · https://pengfanz.github.io/splitbill/

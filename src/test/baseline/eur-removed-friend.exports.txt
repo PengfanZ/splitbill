@@ -1,0 +1,54 @@
+# csv everyone en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,Transport,9.00,Alex,Alex,4.50,9.00,4.50,,,,EUR,equal,tram
+expense,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,Transport,9.00,Alex,Leo,4.50,0.00,-4.50,,,,EUR,equal,tram
+expense,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,Food & drinks,100.00,Ana,Alex,33.34,0.00,-33.34,,,,EUR,equal,dinner
+expense,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,Food & drinks,100.00,Ana,Leo,33.33,0.00,-33.33,,,,EUR,equal,dinner
+expense,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,Food & drinks,100.00,Ana,Ana,33.33,100.00,66.67,,,,EUR,equal,dinner
+# csv one person en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,Transport,9.00,Alex,Alex,4.50,9.00,4.50,,,,EUR,equal,tram
+expense,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,Food & drinks,100.00,Ana,Alex,33.34,0.00,-33.34,,,,EUR,equal,dinner
+# summary en
+Tally summary — Lisbon
+Total spent: €109.00
+
+Expenses
+• Tram — €9.00, paid by Alex (split equally)
+• Dinner — €100.00, paid by Ana (split equally)
+
+Recorded settlements
+• No settlement payments recorded.
+
+Suggested payments
+• Alex pays Ana €28.84
+• Leo pays Ana €37.83
+
+Shared from Tally · https://pengfanz.github.io/splitbill/
+# csv everyone zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,交通,9.00,Alex,Alex,4.50,9.00,4.50,,,,EUR,平均分摊,tram
+支出,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,交通,9.00,Alex,Leo,4.50,0.00,-4.50,,,,EUR,平均分摊,tram
+支出,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,餐饮,100.00,Ana,Alex,33.34,0.00,-33.34,,,,EUR,平均分摊,dinner
+支出,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,餐饮,100.00,Ana,Leo,33.33,0.00,-33.33,,,,EUR,平均分摊,dinner
+支出,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,餐饮,100.00,Ana,Ana,33.33,100.00,66.67,,,,EUR,平均分摊,dinner
+# csv one person zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-12-02T10:00:00.000Z,2026-12-02T10:00:00.000Z,,Tram,交通,9.00,Alex,Alex,4.50,9.00,4.50,,,,EUR,平均分摊,tram
+支出,2026-12-01T20:45:00.000Z,2026-12-01T20:45:00.000Z,,Dinner,餐饮,100.00,Ana,Alex,33.34,0.00,-33.34,,,,EUR,平均分摊,dinner
+# summary zh-CN
+Tally 总结 — Lisbon
+总支出：€109.00
+
+支出记录
+• Tram — €9.00，由 Alex 付款（平均分摊）
+• Dinner — €100.00，由 Ana 付款（平均分摊）
+
+已记录的还款
+• 还没有还款记录。
+
+建议付款
+• Alex 向 Ana 支付 €28.84
+• Leo 向 Ana 支付 €37.83
+
+通过 Tally 分享 · https://pengfanz.github.io/splitbill/
