@@ -115,7 +115,7 @@ export function byExtraCentOrder(seed: string) {
  * hashing the expense ID, so a different few pay the extra cent on each expense, and the same expense
  * always picks the same people whatever order its members are in.
  */
-export function createEqualShares(members: Member[], amount: number, expenseId: string) {
+export function createEqualShares(members: Array<Pick<Member, 'id'>>, amount: number, expenseId: string) {
   const totalCents = Math.round(amount * 100)
   const base = Math.floor(totalCents / members.length)
   const extra = totalCents - base * members.length
@@ -129,7 +129,7 @@ export function createEqualShares(members: Member[], amount: number, expenseId: 
  * its stored shares, so editing anything else never moves who pays the extra cents, even for expenses saved
  * before the extra cents were picked per expense.
  */
-export function equalSharesForSave(previous: Expense | undefined, members: Member[], amount: number, expenseId: string) {
+export function equalSharesForSave(previous: Expense | undefined, members: Array<Pick<Member, 'id'>>, amount: number, expenseId: string) {
   const unchanged = previous?.splitMethod === 'equal'
     && Math.round(previous.amount * 100) === Math.round(amount * 100)
     && members.length === Object.keys(previous.shares).length
