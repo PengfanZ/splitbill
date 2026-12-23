@@ -14,8 +14,9 @@ import { categoryMutationEvent, persistCategoryChange } from './features/categor
 import { calculateMemberBalance, isSettlementPayment, spendingExpenses } from './domain/expenses'
 import { CURRENT_USER } from './domain/members'
 import { activeActivityMembers, isInactiveMember, removeActivityFriend, restoreActivityFriend } from './domain/memberRemoval'
-import { applyExchangeRates, changeMainCurrency, currenciesInUse, currencyView, paidAmountLabel, type CurrencyView } from './domain/exchange'
+import { applyExchangeRates, changeMainCurrency, currenciesInUse, currencyView, paidAmountLabel } from './domain/exchange'
 import type { ActivityGroup, ExchangeRates, Expense, Settlement } from './domain/models'
+import { balancesInView, type ShownBalance } from './domain/viewAmounts'
 import type { AiExpenseClient } from './features/aiExpense/aiExpenseApi'
 import { withAiExpenseAnalytics } from './features/aiExpense/aiExpenseAnalytics'
 import { GroupDashboard } from './features/activity/ActivityDashboard'
@@ -240,25 +241,22 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
   const displayedLiveNotice = live.displayedNotice
   const liveEnd = live.end
   const liveActivityCodes = live.activityCodes
-  const activityBalances = useMemo(() => {
-    const balances: Record<string, number> = {}
+  const { activityBalances, shownBalances } = useMemo(() => {
+    const activityBalances: Record<string, number> = {}
+    const shownBalances: Record<string, ShownBalance> = {}
     for (const group of state.groups) {
       const expenses = state.expenses.filter(expense => expense.groupId === group.id)
       if (!expenses.length) continue
       const savedMemberId = activityIdentities[`local:${group.id}`]
       const memberId = savedMemberId && group.memberIds.includes(savedMemberId) ? savedMemberId : 'me'
-      balances[group.id] = Math.round(calculateMemberBalance(memberId, expenses) * 100) / 100
-    }
-    return balances
-  }, [activityIdentities, state.expenses, state.groups])
-  const activityViews = useMemo(() => {
-    const views: Record<string, CurrencyView> = {}
-    for (const group of state.groups) {
+      activityBalances[group.id] = Math.round(calculateMemberBalance(memberId, expenses) * 100) / 100
       const chosen = viewCurrencies[`local:${group.id}`]
-      if (chosen) views[group.id] = currencyView(group, state.expenses.filter(expense => expense.groupId === group.id), chosen)
+      if (!chosen) continue
+      const view = currencyView(group, expenses, chosen)
+      shownBalances[group.id] = { amount: balancesInView(expenses, view).get(memberId) ?? 0, view }
     }
-    return views
-  }, [state.expenses, state.groups, viewCurrencies])
+    return { activityBalances, shownBalances }
+  }, [activityIdentities, state.expenses, state.groups, viewCurrencies])
   const bookmarkedLiveGroupId = live.bookmarkedGroupId
   const trackedAiExpenseClient = useMemo(
     () => withAiExpenseAnalytics(aiExpenseClient, analyticsClient, analyticsSurface, locale),
@@ -705,7 +703,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         selectedId={live.credentials ? bookmarkedLiveGroupId : selectedGroup?.id ?? null}
         liveActivityCodes={liveActivityCodes}
         activityBalances={activityBalances}
-        activityViews={activityViews}
+        shownBalances={shownBalances}
         open={navigationOpen}
         onOpenChange={setNavigationOpen}
         onSelect={openActivity}

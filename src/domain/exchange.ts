@@ -1,6 +1,6 @@
 import { activityCurrency, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, type CurrencyCode } from './currency'
-import { byExtraCentOrder, calculateSettlements, equalSharesForSave, spendingExpenses } from './expenses'
-import type { ActivityGroup, ExchangeRates, Expense, Member, OriginalAmount, Settlement } from './models'
+import { byExtraCentOrder, equalSharesForSave, spendingExpenses } from './expenses'
+import type { ActivityGroup, ExchangeRates, Expense, OriginalAmount } from './models'
 
 /*
  * An activity counts in one main currency: every expense's `amount` and `shares` are in it. An expense entered in
@@ -19,9 +19,21 @@ export function toMainAmount(amount: number, rate: number) {
   return Math.round(amount * 100 / rate) / 100
 }
 
-/** Whole yen and won, cents for the rest. */
-export function fromMainAmount(amount: number, currency: CurrencyCode, rate: number) {
-  return WHOLE_UNIT_CURRENCIES.has(currency) ? Math.round(amount * rate) : Math.round(amount * rate * 100) / 100
+/** One yen or won, a cent for the rest. */
+export function smallestUnit(currency: CurrencyCode) {
+  return WHOLE_UNIT_CURRENCIES.has(currency) ? 1 : 0.01
+}
+
+/** Whole yen and won, cents for the rest. What one person is owed and another owes round alike. */
+export function roundForCurrency(amount: number, currency: CurrencyCode) {
+  const size = Math.abs(amount)
+  const rounded = WHOLE_UNIT_CURRENCIES.has(currency) ? Math.round(size) : Math.round(size * 100) / 100
+  return amount < 0 && rounded ? -rounded : rounded
+}
+
+/** Whether an amount is in whole yen or won, which are never divided further. */
+export function inSmallestUnits(amount: number, currency: CurrencyCode) {
+  return WHOLE_UNIT_CURRENCIES.has(currency) && Number.isInteger(amount)
 }
 
 /** The activity's rate for a currency, or null when it has none for its current main currency. */
@@ -32,12 +44,18 @@ export function currencyRate(group: CurrencyGroup, currency: CurrencyCode) {
 }
 
 /**
- * What was typed for an expense in another currency. Versions of Tally that don't know about it can change the amount
- * and leave it behind, so it counts only while it is as recent as the expense itself.
+ * What was typed, if it is up to date. Versions of Tally that don't know about it can change the amount and leave it
+ * behind, so it counts only while it is as recent as the expense itself.
  */
-export function expenseOriginal(group: CurrencyGroup, expense: Expense): OriginalAmount | null {
+export function currentOriginal(expense: Expense): OriginalAmount | null {
   const { original } = expense
-  if (!original || original.savedAt !== (expense.updatedAt ?? expense.createdAt)) return null
+  return original && original.savedAt === (expense.updatedAt ?? expense.createdAt) ? original : null
+}
+
+/** What was typed for an expense in another currency that the activity has a rate for. */
+export function expenseOriginal(group: CurrencyGroup, expense: Expense): OriginalAmount | null {
+  const original = currentOriginal(expense)
+  if (!original) return null
   if (original.currency === activityCurrency(group) || currencyRate(group, original.currency) === null) return null
   return original
 }
@@ -123,12 +141,15 @@ export function changeMainCurrency(group: ActivityGroup, currency: CurrencyCode)
   return { ...rest, currency, ...(rebased ? { rates: rebased } : {}) }
 }
 
+/** The typed shares of an exact split. A payment keeps none: the one person paid receives all of it. */
+export function originalShares(expense: Expense, original: OriginalAmount): Record<string, number> {
+  return Object.fromEntries(Object.keys(expense.shares).map(id => [id, original.shares ? original.shares[id] ?? 0 : original.amount]))
+}
+
 function recalculate(expense: Expense, original: OriginalAmount, rate: number): Expense {
   const amount = Math.max(0.01, toMainAmount(original.amount, rate))
   if (expense.splitMethod === 'equal') return { ...expense, amount, shares: equalSharesForSave(expense, idsOf(expense.shares), amount, expense.id) }
-  // A payment keeps no typed shares: the one person paid receives all of it.
-  const typedShares = Object.fromEntries(Object.keys(expense.shares).map(id => [id, original.shares ? original.shares[id] ?? 0 : original.amount]))
-  return { ...expense, amount, shares: convertExactShares(typedShares, amount, rate, expense.id) }
+  return { ...expense, amount, shares: convertExactShares(originalShares(expense, original), amount, rate, expense.id) }
 }
 
 /**
@@ -148,20 +169,14 @@ export function applyExchangeRates<T extends { group: ActivityGroup; expenses: E
   }
 }
 
-/** What one person owes another once the activity uses new rates, which change every entry in those currencies. */
-export function settlementAtRates(activity: { group: ActivityGroup; expenses: Expense[] }, members: Member[], settlement: Settlement, rates: ExchangeRates) {
-  return calculateSettlements(members, applyExchangeRates(activity, rates).expenses)
-    .find(({ from, to }) => from.id === settlement.from.id && to.id === settlement.to.id)?.amount ?? 0
+/** The whole debt as filled in for a payment: at least the smallest amount its currency has. */
+export function settlementFillAmount(debt: number, currency: CurrencyCode) {
+  return Math.max(smallestUnit(currency), roundForCurrency(debt, currency))
 }
 
-/** The whole debt in another currency, as filled in for a payment. */
-export function settlementFillAmount(suggested: number, currency: CurrencyCode, rate: number) {
-  return Math.max(WHOLE_UNIT_CURRENCIES.has(currency) ? 1 : 0.01, fromMainAmount(suggested, currency, rate))
-}
-
-/** What a payment in another currency takes off the debt. The filled-in amount clears it exactly, although it was rounded. */
-export function settlementMainAmount(typed: number, suggested: number, currency: CurrencyCode, rate: number) {
-  return typed === settlementFillAmount(suggested, currency, rate) ? suggested : Math.min(toMainAmount(typed, rate), suggested)
+/** What a payment takes off the debt in the main currency. The filled-in amount clears it exactly, although it was rounded. */
+export function settlementMainAmount(typed: number, filledIn: number, owed: number, rate: number) {
+  return typed === filledIn ? owed : Math.min(toMainAmount(typed, rate), owed)
 }
 
 /** The currency to show amounts in: the chosen one, if the activity has several currencies and a rate for it. */
@@ -188,10 +203,10 @@ export function formatEntered(amount: number, currency: CurrencyCode, locale: st
   }).format(amount)
 }
 
-/** A main-currency amount in the currency someone chose to see, without its sign, like formatMoney. */
-export function formatInView(value: number, view: CurrencyView, locale: string) {
-  if (view.currency === view.main) return formatMoney(value, view.main, locale)
-  return formatEntered(Math.abs(fromMainAmount(value, view.currency, view.rate)), view.currency, locale)
+/** An amount already in the currency someone chose to see, without its sign, like formatMoney. */
+export function formatInView(amount: number, view: CurrencyView, locale: string) {
+  if (view.currency === view.main) return formatMoney(amount, view.main, locale)
+  return formatEntered(roundForCurrency(Math.abs(amount), view.currency), view.currency, locale)
 }
 
 /** What was paid, in the currency it was paid in, with its code when the symbol alone could mean another currency. */

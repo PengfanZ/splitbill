@@ -17,10 +17,11 @@ import { Button, IconButton } from '../../components/Button'
 import { ModalShell } from '../../components/Dialog'
 import { activityCurrency, type CurrencyCode } from '../../domain/currency'
 import { currenciesInUse, currencyView, formatInView, paidAmountLabel, type CurrencyView } from '../../domain/exchange'
-import { calculateMemberBalance, calculateSettlements, compareByPaidAtDesc, expensePaidAt, getSettlementRecipientId, isSettlementPayment, memberExpenseNet, money, spendingExpenses } from '../../domain/expenses'
+import { compareByPaidAtDesc, expensePaidAt, getSettlementRecipientId, isSettlementPayment, money, spendingExpenses } from '../../domain/expenses'
 import { activeActivityMembers, isInactiveMember } from '../../domain/memberRemoval'
 import { CURRENT_USER } from '../../domain/members'
 import type { ActivityGroup, ExchangeRates, Expense, Member, Settlement } from '../../domain/models'
+import { balancesInView, expenseInView, expenseNetInView, settlementsInView } from '../../domain/viewAmounts'
 import { useLocalization } from '../../i18n/LocalizationContext'
 import { ExchangeRatesForm } from '../exchangeRates/ExchangeRatesForm'
 import { exchangeRatesClient, type RatesClient } from '../exchangeRates/ratesApi'
@@ -73,18 +74,19 @@ export function ActivitySummary({ expenses, members = [], currency = 'USD', view
     let paid = 0
     let share = 0
     for (const expense of spendingExpenses(expenses)) {
-      total += expense.amount
-      if (currentMemberId && expense.payerId === currentMemberId) paid += expense.amount
-      if (currentMemberId) share += expense.shares[currentMemberId] ?? 0
+      const { amount, shares } = expenseInView(expense, view)
+      total += amount
+      if (currentMemberId && expense.payerId === currentMemberId) paid += amount
+      if (currentMemberId) share += shares[currentMemberId] ?? 0
     }
     return {
-      balance: currentMemberId ? Math.round(calculateMemberBalance(currentMemberId, expenses) * 100) / 100 : 0,
+      balance: currentMemberId ? balancesInView(expenses, view).get(currentMemberId) ?? 0 : 0,
       paid,
       share,
       total,
     }
-  }, [currentMemberId, expenses])
-  const settlements = useMemo(() => calculateSettlements(members, expenses), [expenses, members])
+  }, [currentMemberId, expenses, view])
+  const settlements = useMemo(() => settlementsInView(members, expenses, view).map(({ settlement }) => settlement), [expenses, members, view])
 
   const balanceLabel = !currentMemberId
     ? t('activityIdentity.choose')
@@ -137,7 +139,7 @@ function settlementTone(settlement: Settlement, currentMemberId: string | null) 
 
 export function SettlementDirections({ members, expenses, currency = 'USD', view = { main: currency, currency, rate: 1 }, currentMemberId = 'me', currentUserLabel, headingId, highlighted = false, onSettleUp }: { members: Member[]; expenses: Expense[]; currency?: CurrencyCode; view?: CurrencyView; currentMemberId?: string | null; currentUserLabel?: string; headingId?: string; highlighted?: boolean; onSettleUp?: (settlement: Settlement) => void }) {
   const { locale, t } = useLocalization()
-  const settlements = useMemo(() => calculateSettlements(members, expenses), [expenses, members])
+  const settlements = useMemo(() => settlementsInView(members, expenses, view), [expenses, members, view])
   const currentUserOwes = currentUserLabel && currentUserLabel !== 'You' && currentUserLabel !== t('common.you')
     ? t('dashboard.memberOwes', { name: currentUserLabel })
     : t('dashboard.youOwe')
@@ -146,11 +148,11 @@ export function SettlementDirections({ members, expenses, currency = 'USD', view
     <section className={`content-section settlements-panel${highlighted ? ' settlements-panel--highlighted' : ''}`}>
       <div className="section-heading"><h2 id={headingId} tabIndex={headingId ? -1 : undefined}>{t('dashboard.whoOwes')}</h2><span className="section-meta">{t('dashboard.suggestedSettlements')}</span></div>
       <div className="balance-list">
-        {settlements.length ? settlements.map(settlement => (
+        {settlements.length ? settlements.map(({ settlement, shown }) => (
           <div className="balance-row settlement-row" key={`${settlement.from.id}-${settlement.to.id}`}>
             <span className="settlement-avatars"><Avatar member={settlement.from} size="sm" /><i>→</i><Avatar member={settlement.to} size="sm" /></span>
             <span className="row-copy"><b>{currentMemberId && settlement.from.id === currentMemberId ? `${currentUserOwes} ${settlement.to.name}` : t('dashboard.owesPerson', { from: settlement.from.name, to: settlement.to.name })}</b><small>{t('dashboard.suggestedPayment')}</small></span>
-            <span className="settlement-action"><strong className={settlementTone(settlement, currentMemberId)}>{formatInView(settlement.amount, view, locale)}</strong>{onSettleUp ? <Button className="settle-up-button" onClick={() => onSettleUp(settlement)}>{t('dashboard.settleUp')}</Button> : null}</span>
+            <span className="settlement-action"><strong className={settlementTone(settlement, currentMemberId)}>{formatInView(shown, view, locale)}</strong>{onSettleUp ? <Button className="settle-up-button" onClick={() => onSettleUp(settlement)}>{t('dashboard.settleUp')}</Button> : null}</span>
           </div>
         )) : <div className="all-settled"><span><Check size={18} /></span><div><b>{t('dashboard.everyoneSettled')}</b><p>{t('dashboard.addExpensePrompt')}</p></div></div>}
       </div>
@@ -237,7 +239,7 @@ export function ExpenseList({ expenses, members, group, inactiveMembers = [], cu
         : null
     const unknown = t('common.unknown')
     const category = group && !settlementPayment ? expenseCategory(group, expense) : null
-    const viewerNet = currentMemberId && !settlementPayment ? memberExpenseNet(currentMemberId, expense) : 0
+    const viewerNet = currentMemberId && !settlementPayment ? expenseNetInView(currentMemberId, expense, view) : 0
     const viewerShareKey = viewerNet > 0
       ? namedViewer ? 'dashboard.memberLent' : 'dashboard.youLent'
       : namedViewer ? 'dashboard.memberBorrowed' : 'dashboard.youBorrowed'
@@ -292,7 +294,8 @@ export function MembersRail({ members, group, expenses = [], currency = 'USD', v
   const { locale, t } = useLocalization()
   const active = group ? activeActivityMembers(group, members) : members
   const inactive = group ? members.filter(member => isInactiveMember(group, member.id)) : []
-  const balances = new Map(active.map(member => [member.id, Math.round(calculateMemberBalance(member.id, expenses) * 100) / 100]))
+  const shown = balancesInView(expenses, view)
+  const balances = new Map(active.map(member => [member.id, shown.get(member.id) ?? 0]))
   const largest = Math.max(0, ...[...balances.values()].map(Math.abs))
   return (
     <section className="members-panel">
@@ -373,7 +376,7 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
   const currency = activityCurrency(group)
   const inUse = currenciesInUse(group, expenses)
   const severalCurrencies = inUse.length > 1
-  const amountsView = currencyView(group, expenses, viewCurrency)
+  const amountsView = useMemo(() => currencyView(group, expenses, viewCurrency), [expenses, group, viewCurrency])
   const active = activeActivityMembers(group, members)
   const activeCount = active.length
   const historyMembers = members.map(member => isInactiveMember(group, member.id)

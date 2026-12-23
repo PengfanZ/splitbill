@@ -9,12 +9,12 @@ import {
   expenseOriginal,
   formatEntered,
   formatInView,
-  fromMainAmount,
   lastUsedCurrency,
   mergeRates,
   paidAmountLabel,
   rateDirection,
   rebaseRates,
+  roundForCurrency,
   settlementFillAmount,
   settlementMainAmount,
   toMainAmount,
@@ -45,10 +45,10 @@ describe('converting amounts', () => {
     expect(toMainAmount(1, 1337.48)).toBe(0)
   })
 
-  it('converts back to whole yen and won, and to cents for the rest', () => {
-    expect(fromMainAmount(118.34, 'JPY', 161.74)).toBe(19140)
-    expect(fromMainAmount(118.34, 'KRW', 1337.48)).toBe(158277)
-    expect(fromMainAmount(118.34, 'CNY', 6.7012)).toBe(793.02)
+  it('rounds to whole yen and won, and to cents for the rest', () => {
+    expect(roundForCurrency(118.34 * 161.74, 'JPY')).toBe(19140)
+    expect(roundForCurrency(118.34 * 1337.48, 'KRW')).toBe(158277)
+    expect(roundForCurrency(118.34 * 6.7012, 'CNY')).toBe(793.02)
   })
 })
 
@@ -191,7 +191,8 @@ describe('changing a rate', () => {
 
   it('leaves a payment that cleared a debt alone when another currency changes', () => {
     const [debt] = calculateSettlements([people[0], people[1]], [exact])
-    const amount = settlementMainAmount(settlementFillAmount(debt.amount, 'JPY', 161.74), debt.amount, 'JPY', 161.74)
+    const filledIn = settlementFillAmount(debt.amount * 161.74, 'JPY')
+    const amount = settlementMainAmount(filledIn, filledIn, debt.amount, 161.74)
     const payment = withOriginal(createSettlementPayment('trip', debt, amount, 'pay', '2026-12-22T02:00:00.000Z'), 'JPY', 15000)
     const changed = applyExchangeRates({ group: trip, expenses: [payment, exact] }, { ...rates, values: { ...rates.values, EUR: 0.5 } })
     expect(changed.expenses).toEqual([payment, exact])
@@ -207,22 +208,22 @@ describe('changing a rate', () => {
 
 describe('paying in another currency', () => {
   it('fills in the whole debt, which clears it exactly', () => {
-    expect(settlementFillAmount(118.34, 'JPY', 161.74)).toBe(19140)
-    expect(settlementMainAmount(19140, 118.34, 'JPY', 161.74)).toBe(118.34)
+    expect(settlementFillAmount(118.34 * 161.74, 'JPY')).toBe(19140)
+    expect(settlementMainAmount(19140, 19140, 118.34, 161.74)).toBe(118.34)
     // ¥602 is $10.03 on its own, but it was filled in for the whole $10.04.
     expect(toMainAmount(602, 60)).toBe(10.03)
-    expect(settlementFillAmount(10.04, 'JPY', 60)).toBe(602)
-    expect(settlementMainAmount(602, 10.04, 'JPY', 60)).toBe(10.04)
+    expect(settlementFillAmount(10.04 * 60, 'JPY')).toBe(602)
+    expect(settlementMainAmount(602, 602, 10.04, 60)).toBe(10.04)
   })
 
   it('converts a smaller payment and never passes the debt', () => {
-    expect(settlementMainAmount(10000, 118.34, 'JPY', 161.74)).toBe(61.83)
-    expect(settlementMainAmount(19139.9, 118.33, 'JPY', 161.74)).toBe(118.33)
+    expect(settlementMainAmount(10000, 19140, 118.34, 161.74)).toBe(61.83)
+    expect(settlementMainAmount(19139.9, 19139, 118.33, 161.74)).toBe(118.33)
   })
 
   it('fills in at least the smallest amount that currency has', () => {
-    expect(settlementFillAmount(0.01, 'JPY', 1.2)).toBe(1)
-    expect(settlementFillAmount(1, 'USD', 0.00075)).toBe(0.01)
+    expect(settlementFillAmount(0.012, 'JPY')).toBe(1)
+    expect(settlementFillAmount(0.00075, 'USD')).toBe(0.01)
   })
 })
 
@@ -238,11 +239,11 @@ describe('showing amounts', () => {
     expect(currencyView(trip, [dollars], 'JPY')).toEqual(main)
   })
 
-  it('formats main-currency amounts as before and converts the rest', () => {
+  it('formats main-currency amounts as before, and whole yen in the rest', () => {
     const inYen = currencyView(trip, [yen], 'JPY')
-    expect(formatInView(154.93, inYen, 'en')).toBe('¥25,058')
-    expect(formatInView(-154.93, inYen, 'zh-CN')).toBe('¥25,058')
-    expect(formatInView(154.93, currencyView(trip, [yen], 'CNY'), 'en')).toBe('¥1,038.22')
+    expect(formatInView(25058.4, inYen, 'en')).toBe('¥25,058')
+    expect(formatInView(-25058.4, inYen, 'zh-CN')).toBe('¥25,058')
+    expect(formatInView(1038.217, currencyView(trip, [yen], 'CNY'), 'en')).toBe('¥1,038.22')
     expect(formatInView(23449.5, currencyView({ currency: 'JPY' }, []), 'en')).toBe('¥23,449.50')
   })
 

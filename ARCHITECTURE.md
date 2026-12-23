@@ -38,6 +38,8 @@ An expense or payment entered in another currency also stores `original`: the cu
 - `original.savedAt` must equal the entry's `updatedAt ?? createdAt`. An older client or agent that edits the amount leaves a stale `original` behind, and Tally then ignores it.
 - The main currency can change only while no entry uses another currency.
 
+Someone who chooses to see another currency gets it from `src/domain/viewAmounts.ts`, not by converting the main-currency balance. What was typed in that currency counts as it was typed, and only the rest is converted. Otherwise a cent goes missing on the way there and back: at 0.93468, half of €220 is stored as $117.68, which is €109.99. A payment that clears someone's balance clears it in every currency, and rounded balances always add up to the suggested payments.
+
 `src/features/exchangeRates/` fetches the latest rates from Frankfurter when someone first picks another currency. The rates are saved with the entry, so everyone in the activity uses the same ones and nothing changes later without a person changing it. The currency a person sees balances in is theirs alone: it is stored on the device under `tally:view-currency:v1`, never in the activity.
 
 ## PWA and offline boundary

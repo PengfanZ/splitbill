@@ -228,6 +228,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
     await page.getByRole('button', { name: 'Add receipt expense' }).click()
     await expect(page.locator('.expense-amount b')).toHaveText('¥16,174')
     await expect(page.locator('.balance-card')).toContainText('$50.00')
+    await page.getByRole('button', { name: 'See amounts in USD. Change currency' }).click()
+    await page.getByRole('option', { name: 'Japanese yen' }).click()
+    await expect(page.locator('.balance-card')).toContainText('¥8,087')
   })
 
   test(`describes several expenses in yen (${viewport.width} pixels wide)`, async ({ page }) => {
@@ -256,5 +259,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
     await page.getByRole('button', { name: 'Save 2 expenses' }).click()
     await expect(page.locator('.expense-amount b')).toHaveCount(2)
     await expect(page.locator('.balance-card')).toContainText('$55.00')
+    await page.getByRole('button', { name: 'See amounts in USD. Change currency' }).click()
+    await page.getByRole('option', { name: 'Japanese yen' }).click()
+    // Half of ¥16,174 and of ¥1,617.40.
+    await expect(page.locator('.balance-card')).toContainText('¥8,896')
   })
 }

@@ -273,3 +273,41 @@ describe('adding several described expenses in another currency', () => {
     }
   })
 })
+
+describe('amounts typed in the currency being seen', () => {
+  // €220 is $235.37, which splits into $117.69 and $117.68. Turning $117.68 back into euros gives €109.99.
+  const euros: ActivityGroup = { ...plain, rates: { base: 'USD', setAt: '2026-12-20T00:00:00.000Z', values: { EUR: 0.93468, JPY: 161.73 } } }
+  const dinner = (payerId: string) => convertTypedExpense({
+    id: 'dinner', groupId: 'trip', title: 'Dinner', amount: 220, payerId, splitMethod: 'equal', shares: { me: 0, maya: 0 }, createdAt: '2026-12-21T10:00:00.000Z',
+  }, 'EUR', 0.93468)
+
+  it.each(['me', 'maya'])('shows half of €220 as €110 everywhere, and settles it with €110 (paid by %s)', async payerId => {
+    const user = userEvent.setup()
+    localStorage.setItem(VIEW_CURRENCY_KEY, JSON.stringify({ 'local:trip': 'EUR' }))
+    openLocal(euros, [dinner(payerId)])
+    expect(summary()).toHaveTextContent('€110.00')
+    expect(summary()).toHaveTextContent('Total spent€220.00')
+    expect(screen.getByRole('button', { name: 'Open Tokyo trip activity' })).toHaveTextContent('€110.00')
+    expect(document.querySelector('.settlements-panel')).toHaveTextContent('€110.00')
+    expect(document.querySelector('.members-panel')).toHaveTextContent(payerId === 'me' ? /\+€110\.00.*−€110\.00/ : /−€110\.00.*\+€110\.00/)
+    expect(document.body).not.toHaveTextContent('€109.99')
+
+    await user.click(document.querySelector<HTMLElement>('.settle-up-button')!)
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Payment amount')).toHaveValue(110)
+    expect(within(dialog).getByRole('status')).toHaveTextContent('This settles it in full')
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(saved().expenses[0]).toMatchObject({ kind: 'settlement', original: { currency: 'EUR', amount: 110 } })
+    expect(document.querySelector('.members-panel')).not.toHaveTextContent('€110.00')
+    expect(document.querySelector('.settle-up-button')).not.toBeInTheDocument()
+  })
+
+  it('shows someone who is in no expense yet as settled', () => {
+    localStorage.setItem(VIEW_CURRENCY_KEY, JSON.stringify({ 'local:trip': 'EUR' }))
+    openLocal(euros, [{ ...dinner('maya'), shares: { maya: 235.37 } }])
+    expect(screen.getByRole('button', { name: 'Open Tokyo trip activity' })).toHaveTextContent('All settled up')
+    expect(summary()).toHaveTextContent('€0.00')
+    expect(document.querySelector('.settle-up-button')).not.toBeInTheDocument()
+  })
+})

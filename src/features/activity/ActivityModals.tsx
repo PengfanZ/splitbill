@@ -7,11 +7,12 @@ import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
 import { activityCurrency, currencyLabel, currencySymbol, defaultCurrencyForLocale, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
-import { amountText, convertTypedExpense, currenciesInUse, expenseOriginal, formatEntered, lastUsedCurrency, settlementAtRates, settlementFillAmount, settlementMainAmount, withOriginal } from '../../domain/exchange'
+import { amountText, convertTypedExpense, currenciesInUse, expenseOriginal, formatEntered, lastUsedCurrency, settlementFillAmount, settlementMainAmount, withOriginal } from '../../domain/exchange'
 import { createExactShares, createExpenseTimestamp, createSettlementPayment, equalSharesForSave, equalSplitIsUneven, expensePaidAt, money } from '../../domain/expenses'
 import { fromPaymentTimeInput, toPaymentTimeInput } from '../../domain/paymentTimeInput'
 import { makeId, mergeMemberNames } from '../../domain/members'
 import type { ActivityGroup, ExchangeRates, Expense, Member, Settlement, SplitMethod } from '../../domain/models'
+import { debtInView } from '../../domain/viewAmounts'
 import { useLocalization } from '../../i18n/LocalizationContext'
 import { AiExpenseComposer } from '../aiExpense/AiExpenseComposer'
 import { AiExpenseBatchReview } from '../aiExpense/AiExpenseBatchReview'
@@ -140,16 +141,15 @@ export function SettleUpModal({ group, settlement, members = [], expenses = [], 
 
   // A rate changed here also changes what other entries in that currency come to, and so the debt.
   const newRates = entry.ratesToSave('')
-  const owed = newRates && expenses.some(expense => expenseOriginal(group, expense)?.currency === entry.currency)
-    ? settlementAtRates({ group, expenses }, members, settlement, newRates)
-    : settlement.amount
-  const fullAmount = entry.rate === null || !owed ? null : foreign ? settlementFillAmount(owed, entry.currency, entry.rate) : owed
+  const changesDebt = newRates && expenses.some(expense => expenseOriginal(group, expense)?.currency === entry.currency)
+  const { owed, shown } = debtInView({ group, expenses }, members, settlement, { main: currency, currency: entry.currency, rate: entry.rate ?? 1 }, changesDebt ? newRates : undefined)
+  const fullAmount = entry.rate === null || !owed ? null : foreign ? settlementFillAmount(shown, entry.currency) : owed
   const fullText = fullAmount === null ? undefined : foreign ? amountText(fullAmount, entry.currency) : fullAmount.toFixed(2)
   const amount = typedAmount ?? fullText ?? ''
   const numericAmount = Number(amount) || 0
   const check = checkEntry(entry, numericAmount, group, expenses)
   const paid = foreign
-    ? fullAmount === null ? null : settlementMainAmount(numericAmount, owed, entry.currency, entry.rate!)
+    ? fullAmount === null ? null : settlementMainAmount(numericAmount, fullAmount, owed, entry.rate!)
     : numericAmount
   const tooMuch = fullAmount !== null && Math.round(numericAmount * 100) > Math.round(fullAmount * 100)
   const amountValid = paid !== null && Math.round(paid * 100) > 0 && !tooMuch && check.problem === null
