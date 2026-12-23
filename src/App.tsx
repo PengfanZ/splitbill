@@ -6,6 +6,7 @@ import { FreshStart, Sidebar, Topbar } from './components/AppShell'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { removeActivityIdentity, selectActivityIdentity } from './data/activityIdentity'
 import { createIdentity } from './data/identity'
+import { setViewCurrency } from './data/viewCurrency'
 import { EMPTY_STATE } from './data/storage'
 import { activityCurrency, currencyLabel, type CurrencyCode } from './domain/currency'
 import type { CategoryChange } from './domain/categories'
@@ -13,7 +14,7 @@ import { categoryMutationEvent, persistCategoryChange } from './features/categor
 import { calculateMemberBalance, isSettlementPayment, money, spendingExpenses } from './domain/expenses'
 import { CURRENT_USER } from './domain/members'
 import { activeActivityMembers, isInactiveMember, removeActivityFriend, restoreActivityFriend } from './domain/memberRemoval'
-import { applyExchangeRates } from './domain/exchange'
+import { applyExchangeRates, changeMainCurrency, currencyView, type CurrencyView } from './domain/exchange'
 import type { ActivityGroup, ExchangeRates, Expense, Settlement } from './domain/models'
 import type { AiExpenseClient } from './features/aiExpense/aiExpenseApi'
 import { withAiExpenseAnalytics } from './features/aiExpense/aiExpenseAnalytics'
@@ -72,6 +73,7 @@ import { usePersistedState } from './hooks/usePersistedState'
 import { useIdentity } from './hooks/useIdentity'
 import { useAppAnalytics } from './hooks/useAppAnalytics'
 import { useActivityIdentitySelections } from './hooks/useActivityIdentitySelections'
+import { useViewCurrencies } from './hooks/useViewCurrencies'
 import { LocalizationProvider, useLocalization } from './i18n/LocalizationContext'
 import { formatLocalizedList } from './i18n/localization'
 import { createAppQueryClient } from './queryClient'
@@ -124,6 +126,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
   const [state, setState] = usePersistedState()
   const [identity, setIdentity] = useIdentity()
   const [activityIdentities, setActivityIdentities] = useActivityIdentitySelections()
+  const [viewCurrencies, setViewCurrencies] = useViewCurrencies()
   const [changelogState, setChangelogState] = useState(() => {
     const seen = hasSeenLatestChangelog()
     // Arriving through the #agents link opens the agent guide instead; the unread dot still points to What's new.
@@ -248,6 +251,14 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     }
     return balances
   }, [activityIdentities, state.expenses, state.groups])
+  const activityViews = useMemo(() => {
+    const views: Record<string, CurrencyView> = {}
+    for (const group of state.groups) {
+      const chosen = viewCurrencies[`local:${group.id}`]
+      if (chosen) views[group.id] = currencyView(group, state.expenses.filter(expense => expense.groupId === group.id), chosen)
+    }
+    return views
+  }, [state.expenses, state.groups, viewCurrencies])
   const bookmarkedLiveGroupId = live.bookmarkedGroupId
   const trackedAiExpenseClient = useMemo(
     () => withAiExpenseAnalytics(aiExpenseClient, analyticsClient, analyticsSurface, locale),
@@ -288,6 +299,12 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
 
   const changeActiveMember = activeIdentityScope
     ? (memberId: string) => setActivityIdentities(current => selectActivityIdentity(current, activeIdentityScope, memberId))
+    : undefined
+
+  const viewCurrency = activeIdentityScope ? viewCurrencies[activeIdentityScope] : undefined
+  const changeViewCurrency = activeGroup && activeIdentityScope
+    ? (currency: CurrencyCode) => setViewCurrencies(current =>
+      setViewCurrency(current, activeIdentityScope, currency === activityCurrency(activeGroup) ? null : currency))
     : undefined
 
   useAppAnalytics(analyticsClient, analyticsSurface, locale, liveSession?.record.code ?? null)
@@ -396,7 +413,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     const message = t('feedback.currencyChanged', { currency: currencyLabel(currency, locale) })
     if (liveActivity) {
       await live.save(
-        { ...liveActivity, group: { ...liveActivity.group, currency } },
+        { ...liveActivity, group: changeMainCurrency(liveActivity.group, currency) },
         message,
         JSON.stringify(['change-currency', currency]),
       )
@@ -404,6 +421,15 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     }
     setState(current => updateLocalActivityCurrency(current, activeGroup.id, currency))
     setActivityFeedback({ groupId: activeGroup.id, message })
+  }
+
+  const changeExchangeRates = async (rates: ExchangeRates) => {
+    const message = t('feedback.ratesUpdated')
+    if (liveActivity) return live.save(applyExchangeRates(liveActivity, rates), message, JSON.stringify(['change-rates', rates.values]))
+    const groupId = selectedGroup!.id
+    setState(current => applyLocalExchangeRates(current, groupId, rates))
+    setActivityFeedback({ groupId, message })
+    return true
   }
 
   const changeActivityCategories = async (change: CategoryChange) => {
@@ -644,6 +670,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         const deletingOpenLiveActivity = bookmarkedLiveGroupId === group.id
         setState(current => deleteLocalActivity(current, group.id))
         setActivityIdentities(current => removeActivityIdentity(current, `local:${group.id}`))
+        setViewCurrencies(current => setViewCurrency(current, `local:${group.id}`, null))
         setActivityFeedback(null)
         live.removeBookmark(group.id)
         if (deletingOpenLiveActivity) closeLiveActivity()
@@ -660,6 +687,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
       onConfirm: () => {
         setState(EMPTY_STATE)
         setActivityIdentities({})
+        setViewCurrencies({})
         live.clearBookmarks()
         setQuery('')
       },
@@ -673,6 +701,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         selectedId={live.credentials ? bookmarkedLiveGroupId : selectedGroup?.id ?? null}
         liveActivityCodes={liveActivityCodes}
         activityBalances={activityBalances}
+        activityViews={activityViews}
         open={navigationOpen}
         onOpenChange={setNavigationOpen}
         onSelect={openActivity}
@@ -749,6 +778,10 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
                   ? t('dashboard.liveRevision', { revision: connectedLiveSession.record.revision })
                   : t('dashboard.savedRevision', { revision: live.mirror!.revision })}
                 statusShortLabel={t(connectedLiveSession ? 'dashboard.liveShort' : 'dashboard.savedShort')}
+                viewCurrency={viewCurrency}
+                onViewCurrencyChange={changeViewCurrency}
+                ratesClient={ratesClient}
+                onRatesChange={live.editable ? changeExchangeRates : undefined}
                 onCurrencyChange={live.editable ? changeActivityCurrency : undefined}
                 onShareQr={live.editable && liveSession ? () => sharing.openCurrentLiveQr(liveSession) : undefined}
                 onCopyShareLink={live.editable && liveSession ? () => sharing.copyCurrentLiveLink(liveSession) : undefined}
@@ -785,6 +818,10 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
             currentMemberId={activeMemberId}
             currentUserLabel={activeMember!.name}
             onCurrentMemberChange={changeActiveMember}
+            viewCurrency={viewCurrency}
+            onViewCurrencyChange={changeViewCurrency}
+            ratesClient={ratesClient}
+            onRatesChange={changeExchangeRates}
             onCurrencyChange={changeActivityCurrency}
             onShareSummary={() => sharing.shareGroup(selectedGroup, selectedMembers, selectedExpenses, 'local')}
             onExportData={() => setModal('csv-export')}

@@ -116,6 +116,13 @@ export function rebaseRates(rates: ExchangeRates, base: CurrencyCode): ExchangeR
   return { base, setAt: rates.setAt, values }
 }
 
+/** Switches the main currency. Amounts keep their numbers, as before, and the rates are recalculated to match. */
+export function changeMainCurrency(group: ActivityGroup, currency: CurrencyCode): ActivityGroup {
+  const { rates, ...rest } = group
+  const rebased = rates && rebaseRates(rates, currency)
+  return { ...rest, currency, ...(rebased ? { rates: rebased } : {}) }
+}
+
 function recalculate(expense: Expense, original: OriginalAmount, rate: number): Expense {
   const amount = Math.max(0.01, toMainAmount(original.amount, rate))
   if (expense.splitMethod === 'equal') return { ...expense, amount, shares: equalSharesForSave(expense, idsOf(expense.shares), amount, expense.id) }

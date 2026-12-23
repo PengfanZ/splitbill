@@ -1,32 +1,26 @@
 import { useState } from 'react'
 import { ArrowLeftRight, CloudOff } from 'lucide-react'
 import { Button } from '../../components/Button'
-import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
-import { currencyLabel, currencyName, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
+import { SelectMenu } from '../../components/SelectMenu'
+import { currencyLabel, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
 import { rateDirection } from '../../domain/exchange'
 import { useLocalization } from '../../i18n/LocalizationContext'
+import { currencyOptions } from './currencyOptions'
 import type { EntryCheck } from './entryCheck'
-import { RateField, rateFromText, rateText } from './RateField'
+import { RateField, rateFromText, rateLabel, rateText } from './RateField'
 import type { EntryCurrency } from './useEntryCurrency'
 
 /** The currency symbol beside an amount, as a button that changes the currency it is entered in. */
 export function EntryCurrencyMenu({ entry, inUse }: { entry: EntryCurrency; inUse: CurrencyCode[] }) {
   const { locale, t } = useLocalization()
-  const option = (code: CurrencyCode, group: string): SelectMenuOption<CurrencyCode> => ({
-    value: code,
-    label: currencyName(code, locale),
-    detail: code,
-    leading: currencySymbol(code, locale),
-    group,
-  })
   const symbol = currencySymbol(entry.currency, locale)
   return (
     <SelectMenu
       variant="inline"
       value={entry.currency}
       options={[
-        ...inUse.map(code => option(code, t('entryCurrency.inUse'))),
-        ...SUPPORTED_CURRENCIES.filter(code => !inUse.includes(code)).map(code => option(code, t('entryCurrency.more'))),
+        ...currencyOptions(inUse, t('entryCurrency.inUse'), locale),
+        ...currencyOptions(SUPPORTED_CURRENCIES.filter(code => !inUse.includes(code)), t('entryCurrency.more'), locale),
       ]}
       onChange={entry.setCurrency}
       ariaLabel={t('entryCurrency.choose', { currency: currencyLabel(entry.currency, locale) })}
@@ -87,7 +81,7 @@ function RateLine({ entry, check }: { entry: EntryCurrency; check: EntryCheck })
           <ArrowLeftRight size={18} aria-hidden="true" />
           <span className="entry-rate-copy">
             <b>{check.mainAmount === null ? t('rates.enter') : `= ${formatMoney(check.mainAmount, main, locale)}`}</b>
-            {shown.value === null ? null : <small>{`1 ${shown.from} = ${new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(shown.value)} ${shown.to}`}</small>}
+            {rate === null ? null : <small>{rateLabel(main, currency, rate, locale)}</small>}
           </span>
           <span className="entry-rate-action">{t(open ? 'rates.done' : 'rates.edit')}</span>
         </button>

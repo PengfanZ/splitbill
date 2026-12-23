@@ -30,3 +30,25 @@
 .rate-field-row { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; white-space: nowrap; }
 .rate-field-row input { min-width: 0; flex: 1; }
 .share-row small { display: block; font-variant-numeric: tabular-nums; }
+
+.view-currency.select-menu-trigger { border: 1px solid var(--control-border); border-radius: var(--radius-control); padding: 0 10px 0 14px; background: var(--surface-solid); }
+.balance-card-main > .view-currency { align-self: flex-start; margin-right: auto; }
+
+.activity-options-field p { margin: 0; font-size: 12px; line-height: 1.5; }
+.activity-rates { border: 1px solid var(--field-border); border-radius: 12px; background: var(--surface-solid); }
+.activity-rates-form { display: grid; gap: 14px; }
+.activity-rates-heading { padding: 12px 14px; display: grid; gap: 2px; }
+.activity-rates-heading h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.activity-rates-heading p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.activity-rate { border-top: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 7px; justify-items: start; }
+.activity-rate-name { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.activity-rate-name b { color: var(--ink); font-size: 14px; }
+.activity-rate-name small { color: var(--muted); font-size: 13px; }
+.activity-rate-value { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.activity-rates-note { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-control); padding: 12px 14px; background: var(--surface-muted); color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 720px) {
+  /* The switch stays beside the balance; the stats take the row below. */
+  .balance-card-main:has(> .view-currency) { align-items: flex-start; }
+  .balance-card-main > .view-currency { margin: 0 0 0 auto; }
+  .balance-card-main:has(> .view-currency) > .balance-card-stats { width: 100%; }
+}

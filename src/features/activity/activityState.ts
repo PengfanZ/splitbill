@@ -1,6 +1,6 @@
 import type { ExchangeRates, PersistedState, Expense, Member } from '../../domain/models'
 import type { CurrencyCode } from '../../domain/currency'
-import { applyExchangeRates } from '../../domain/exchange'
+import { applyExchangeRates, changeMainCurrency } from '../../domain/exchange'
 import { ACTIVITY_EMOJIS, FRIEND_COLORS, initialsFor, makeId } from '../../domain/members'
 import { hasEligibleExpenseMembers, removeActivityFriend, restoreActivityFriend } from '../../domain/memberRemoval'
 
@@ -35,7 +35,7 @@ export function updateLocalActivityCurrency(state: PersistedState, groupId: stri
   if (!state.groups.some(group => group.id === groupId)) return state
   return {
     ...state,
-    groups: state.groups.map(group => group.id === groupId ? { ...group, currency } : group),
+    groups: state.groups.map(group => group.id === groupId ? changeMainCurrency(group, currency) : group),
   }
 }
 

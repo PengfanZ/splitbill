@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { IDENTITY_KEY } from './data/identity'
 import { parseState, STORAGE_KEY } from './data/storage'
+import { VIEW_CURRENCY_KEY } from './data/viewCurrency'
 import { convertTypedExpense } from './domain/exchange'
 import { CURRENT_USER } from './domain/members'
 import type { ActivityGroup, ExchangeRates, Expense, Member } from './domain/models'
@@ -118,5 +119,95 @@ describe('saving expenses in another currency', () => {
     expect(saved().groups[0]).toEqual(plain)
     expect(saved().expenses[0]).not.toHaveProperty('original')
     expect(client.latest).not.toHaveBeenCalled()
+  })
+})
+
+const chosenViews = () => JSON.parse(localStorage.getItem(VIEW_CURRENCY_KEY)!) as Record<string, string>
+const summary = () => screen.getByRole('region', { name: 'Activity summary' })
+async function seeAmountsIn(user: UserEvent, name: string) {
+  await user.click(screen.getByRole('button', { name: /^See amounts in / }))
+  await user.click(screen.getByRole('option', { name }))
+}
+async function openOptions(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'Activity options' }))
+}
+
+describe('choosing a currency to see', () => {
+  it('remembers it for the activity, changes the activity list, and saves nothing in the activity', async () => {
+    const user = userEvent.setup()
+    openLocal(trip, [ramen, hotel])
+    const before = localStorage.getItem(STORAGE_KEY)
+    const inList = () => screen.getByRole('button', { name: 'Open Tokyo trip activity' })
+    expect(inList()).toHaveTextContent('You owe $25.00')
+    await seeAmountsIn(user, 'Japanese yen')
+    expect(summary()).toHaveTextContent('¥4,000')
+    expect(inList()).toHaveTextContent('You owe ¥4,000')
+    expect(chosenViews()).toEqual({ 'local:trip': 'JPY' })
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(before)
+    await seeAmountsIn(user, 'US dollar')
+    expect(summary()).toHaveTextContent('$25.00')
+    expect(chosenViews()).toEqual({})
+  })
+
+  it('opens with the remembered currency', () => {
+    localStorage.setItem(VIEW_CURRENCY_KEY, JSON.stringify({ 'local:trip': 'EUR' }))
+    openLocal(trip, [ramen, hotel])
+    expect(summary()).toHaveTextContent('€22.50')
+  })
+
+  it('is separate for a Live activity and sends nothing to it', async () => {
+    const user = userEvent.setup()
+    const live = await openLive(trip, [ramen, hotel])
+    await seeAmountsIn(user, 'Japanese yen')
+    expect(chosenViews()).toEqual({ [`live:${credentials.code}`]: 'JPY' })
+    expect(live.update).not.toHaveBeenCalled()
+  })
+
+  it('is forgotten when the activity is deleted', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(VIEW_CURRENCY_KEY, JSON.stringify({ 'local:trip': 'JPY', 'local:other': 'EUR' }))
+    openLocal(trip, [ramen, hotel])
+    await user.click(screen.getByRole('button', { name: 'Delete Tokyo trip activity' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(chosenViews()).toEqual({ 'local:other': 'EUR' }))
+  })
+
+  it('is forgotten when everything is reset', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem(VIEW_CURRENCY_KEY, JSON.stringify({ 'local:trip': 'JPY', 'live:ABC': 'EUR' }))
+    openLocal(trip, [ramen, hotel])
+    await user.click(screen.getByRole('button', { name: 'Reset local data' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reset data' }))
+    await waitFor(() => expect(chosenViews()).toEqual({}))
+  })
+})
+
+describe('changing rates in activity options', () => {
+  it.each(['local', 'live'])('recalculates every entry in that currency (%s)', async kind => {
+    const user = userEvent.setup()
+    const live = kind === 'live' ? await openLive(trip, [ramen, hotel]) : null
+    if (!live) openLocal(trip, [ramen, hotel])
+    await openOptions(user)
+    const field = screen.getByLabelText(/Japanese yen/)
+    await user.clear(field)
+    await user.type(field, '100')
+    await user.click(screen.getByRole('button', { name: 'Save rates' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText('Exchange rates updated.')).toBeVisible()
+    const activity = live ? live.update.mock.calls[0][1] : { group: saved().groups[0], expenses: saved().expenses }
+    expect(activity.group.rates!.values).toEqual({ JPY: 100, EUR: 0.9 })
+    expect(activity.expenses.map(item => item.amount)).toEqual([80, 100])
+    if (live) expect(isSharedActivity(activity)).toBe(true)
+  })
+
+  it('lets the main currency change again once nothing uses another one, and keeps the rates right', async () => {
+    const user = userEvent.setup()
+    openLocal({ ...trip, rates: { ...trip.rates!, values: { JPY: 160, EUR: 0.8 } } }, [hotel])
+    await openOptions(user)
+    await user.click(screen.getByRole('button', { name: 'Activity currency, USD' }))
+    await user.click(screen.getByRole('option', { name: 'EUR' }))
+    await waitFor(() => expect(saved().groups[0].currency).toBe('EUR'))
+    expect(saved().groups[0].rates).toMatchObject({ base: 'EUR', values: { USD: 1.25, JPY: 200 } })
+    expect(saved().expenses).toEqual([hotel])
   })
 })

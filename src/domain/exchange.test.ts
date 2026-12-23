@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyExchangeRates,
+  changeMainCurrency,
   convertTypedExpense,
   currenciesInUse,
   currencyRate,
@@ -269,5 +270,17 @@ describe('showing amounts', () => {
     expect(paidAmountLabel(trip, yuan, inYen, used, 'en')).toBe('¥66.00 CNY')
     const inYuan = currencyView(trip, [yen], 'CNY')
     expect(paidAmountLabel(trip, yen, inYuan, ['USD', 'JPY'], 'en')).toBe('¥7,600 JPY')
+  })
+})
+
+describe('changing the main currency', () => {
+  it('recalculates the stored rates with it', () => {
+    expect(changeMainCurrency({ ...trip, rates: { ...rates, values: { JPY: 160, EUR: 0.8 } } }, 'EUR')).toEqual({ ...trip, currency: 'EUR', rates: { base: 'EUR', setAt, values: { USD: 1.25, JPY: 200 } } })
+  })
+
+  it('drops rates that cannot be recalculated, and adds none', () => {
+    expect(changeMainCurrency(trip, 'GBP')).not.toHaveProperty('rates')
+    const plain: ActivityGroup = { id: 'home', name: 'Home', emoji: '⌂', memberIds: ['me'], currency: 'USD' }
+    expect(JSON.stringify(changeMainCurrency(plain, 'EUR'))).toBe(JSON.stringify({ ...plain, currency: 'EUR' }))
   })
 })

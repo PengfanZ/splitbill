@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import type { CurrencyCode } from '../../domain/currency'
+import { rateDirection } from '../../domain/exchange'
 import { MAX_EXCHANGE_RATE } from '../sharing/sharedActivityLimits'
 
 /** A rate as written in its field: how much one unit buys, in either direction, to 6 significant digits. */
@@ -13,10 +15,16 @@ export function rateFromText(text: string, inverted: boolean) {
   return typed > 0 && rate <= MAX_EXCHANGE_RATE ? rate : null
 }
 
+/** A rate to read, such as "1 USD = 161.74 JPY". */
+export function rateLabel(main: CurrencyCode, currency: CurrencyCode, rate: number, locale: string) {
+  const { from, to, inverted } = rateDirection(main, currency, rate)
+  return `1 ${from} = ${new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 }).format(inverted ? 1 / rate : rate)} ${to}`
+}
+
 export function RateField({ from, to, label, value, onChange }: {
   from: CurrencyCode
   to: CurrencyCode
-  label: string
+  label: ReactNode
   value: string
   onChange: (value: string) => void
 }) {
