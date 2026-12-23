@@ -178,3 +178,83 @@ test('shows a receipt-specific message when the scan limit is reached', async ({
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByLabel('How was Tally?')).toBeVisible()
 })
+
+const receiptLine = { quantity: 1, details: [], sourceLines: [], confidence: 'high' }
+
+async function serveYenRate(page: Page) {
+  await page.route('https://api.frankfurter.dev/**', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: [{ date: '2026-12-22', base: 'USD', quote: 'JPY', rate: 161.74 }],
+  }))
+}
+
+/** Nothing in the open form is wider than the form. */
+async function expectNothingCutOff(page: Page) {
+  expect(await page.getByRole('dialog').evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1)).toBe(true)
+}
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
+  test(`splits a yen receipt in a dollar activity (${viewport.width} pixels wide)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await serveYenRate(page)
+    await page.route(`${aiPreviewURL}/functions/v1/parse-receipt`, route => route.fulfill({
+      json: {
+        model: 'test-model',
+        result: {
+          version: 1, merchant: 'Ichiran', currency: 'JPY', purchasedAt: '2026-12-22', subtotalCents: 1_500_000, totalCents: 1_617_400, unresolvedLines: [],
+          items: [
+            { ...receiptLine, id: 'item-1', name: 'Ramen', unitPriceCents: 750_000, totalCents: 750_000 },
+            { ...receiptLine, id: 'item-2', name: 'Bao', unitPriceCents: 750_000, totalCents: 750_000 },
+          ],
+          charges: [{ id: 'charge-1', type: 'tax', label: 'Tax', amountCents: 117_400, rateBasisPoints: null, confidence: 'high' }],
+        },
+      },
+    }))
+    await openReceiptFlow(page, 'Tokyo dinner')
+    await page.locator('input[type="file"]').nth(1).setInputFiles(path.resolve('public/og.png'))
+    await expect(page.getByText('Review the receipt')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Currency, JPY. Change currency' })).toBeVisible()
+    await expect(page.getByText('= $100.00')).toBeVisible()
+    await expectNothingCutOff(page)
+    if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/receipt-${viewport.width}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: 'Assign dishes' }).click()
+    await page.getByRole('button', { name: 'Assign Ramen to Preview Tester' }).click()
+    await page.getByRole('button', { name: 'Next dish' }).click()
+    await page.getByRole('button', { name: 'Assign Bao to Maya' }).click()
+    await page.getByRole('button', { name: 'Review split' }).click()
+    await expect(page.getByText('¥16,174')).toBeVisible()
+    await expectNothingCutOff(page)
+    if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/receipt-split-${viewport.width}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: 'Add receipt expense' }).click()
+    await expect(page.locator('.expense-amount b')).toHaveText('¥16,174')
+    await expect(page.locator('.balance-card')).toContainText('$50.00')
+  })
+
+  test(`describes several expenses in yen (${viewport.width} pixels wide)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await serveYenRate(page)
+    let requested: string | undefined
+    await page.route(`${aiPreviewURL}/functions/v1/parse-expense`, route => {
+      const body = route.request().postDataJSON()
+      requested = body.currency
+      const memberIds = body.members.map((member: { id: string }) => member.id)
+      const draft = (title: string, amountCents: number) => ({ status: 'ready', title, amountCents, payerId: memberIds[0], splitMethod: 'equal', participantIds: memberIds, exactSharesCents: [] })
+      return route.fulfill({ json: { model: 'test-model', result: { status: 'ready_batch', drafts: [draft('Ramen', 1_617_400), draft('Tea', 161_740)] } } })
+    })
+    await openReceiptFlow(page, 'Tokyo day')
+    await page.getByRole('tab', { name: 'Describe' }).click()
+    await page.getByRole('button', { name: 'Currency, USD. Change currency' }).click()
+    await page.getByRole('option', { name: 'Japanese yen' }).click()
+    await page.getByLabel('Expense description').fill('I paid 16174 yen for ramen and 1617.4 yen for tea with Maya')
+    await expectNothingCutOff(page)
+    if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/describe-${viewport.width}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: /Create draft/ }).click()
+    await expect(page.getByText('= $110.00')).toBeVisible()
+    expect(requested).toBe('JPY')
+    await expectNothingCutOff(page)
+    if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/batch-${viewport.width}.png`, animations: 'disabled' })
+    await page.getByRole('button', { name: 'Save 2 expenses' }).click()
+    await expect(page.locator('.expense-amount b')).toHaveCount(2)
+    await expect(page.locator('.balance-card')).toContainText('$55.00')
+  })
+}
