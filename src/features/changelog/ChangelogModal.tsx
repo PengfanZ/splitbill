@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Coins,
   FileSpreadsheet,
   ListChecks,
   MessageSquareText,
@@ -33,6 +34,7 @@ const CHANGELOG_ICONS: Record<ChangelogIcon, LucideIcon> = {
   receipt: ReceiptText,
   csv: FileSpreadsheet,
   agent: SquareTerminal,
+  currency: Coins,
 }
 
 export function ChangelogModal({ onClose }: { onClose: () => void }) {

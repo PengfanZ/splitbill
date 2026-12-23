@@ -30,7 +30,15 @@ The current participant identity is stored separately under `tally:identity:v1`.
 
 Local activities continue to work when no Supabase environment variables are configured. A live activity is not duplicated into the local activity store: the browser saves only a shortcut and its capability, then loads the canonical state from Supabase.
 
-Each activity stores one optional ISO currency code. Older local and shared activities without that field render as USD, while newly created activities persist an explicit selection. The code controls formatting only: expense values remain ordinary decimal amounts, and Tally never mixes or converts currencies within one activity.
+Each activity stores one optional ISO currency code. Older local and shared activities without that field render as USD, while newly created activities persist an explicit selection. This is the activity's main currency: every stored `amount` and share is in it, so balances, settlements, and older clients never need to convert.
+
+An expense or payment entered in another currency also stores `original`: the currency, amount, and shares that were typed. The activity stores `rates`, one rate per currency, as units of that currency per one main unit. `src/domain/exchange.ts` holds the conversions. Three rules keep the two in step:
+
+- Changing a rate recomputes every entry in that currency from what was typed.
+- `original.savedAt` must equal the entry's `updatedAt ?? createdAt`. An older client or agent that edits the amount leaves a stale `original` behind, and Tally then ignores it.
+- The main currency can change only while no entry uses another currency.
+
+`src/features/exchangeRates/` fetches the latest rates from Frankfurter when someone first picks another currency. The rates are saved with the entry, so everyone in the activity uses the same ones and nothing changes later without a person changing it. The currency a person sees balances in is theirs alone: it is stored on the device under `tally:view-currency:v1`, never in the activity.
 
 ## PWA and offline boundary
 

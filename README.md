@@ -51,7 +51,8 @@ For launch copy, a privacy-safe demo storyboard, and channel guidance, see the [
 ## Highlights
 
 - Create activity groups and add friends without requiring profiles or accounts.
-- Choose one currency per activity and change it later; every expense, balance, settlement, live session, and export stays consistent.
+- Choose a main currency for each activity, and add any expense or repayment in another one. Tally fills in the latest exchange rate, uses one rate per currency for the whole activity, and lets people change it.
+- See balances in the currency you choose, without changing what your friends see.
 - Record who paid and split expenses equally among everyone or only selected people, or enter exact amounts.
 - Photograph a receipt, review the detected dishes and charges, assign each dish, and save a cent-exact split.
 - Keep historical splits stable when friends join later, then explicitly edit an expense when it should include them.
@@ -75,7 +76,7 @@ For launch copy, a privacy-safe demo storyboard, and channel guidance, see the [
 
 Local activities remain in browser `localStorage` and can be viewed after the installed app shell has been cached for offline use. Live activities are stored in Supabase and are editable—and can be ended—by anyone with the full capability link while connected. Each participating browser also keeps the latest full Live snapshot locally: if the connection is unavailable, that recovery copy is read-only so offline changes cannot silently conflict. A person can explicitly duplicate it into an independent editable activity, or continue it locally after the backend confirms that the Live session has ended. There are no user accounts or participant-level permissions. Read [PRIVACY.md](PRIVACY.md) before deploying or sharing real activity data.
 
-Currency selection controls display only. Tally does not convert amounts or support mixed currencies inside one activity.
+Balances are kept in the activity's main currency. An expense in another currency also keeps the amount that was typed, and is converted with the activity's rate for that currency. Rates are reference rates from [Frankfurter](https://frankfurter.dev) and can differ from what a bank or card charges; people can enter their own. An activity with one currency never asks for a rate.
 
 ## Tech stack
 
