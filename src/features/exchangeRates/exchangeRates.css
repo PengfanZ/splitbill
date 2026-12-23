@@ -1,0 +1,32 @@
+.select-menu-trigger--inline { width: auto; min-width: 44px; min-height: 44px; border: 0; border-radius: 10px; padding: 0 5px; gap: 5px; flex: 0 0 auto; justify-content: center; background: transparent; }
+.select-menu-trigger--inline:hover { background: var(--surface-muted); }
+.select-menu-trigger--inline b { color: var(--ink); font-size: 14px; }
+.select-menu-trigger--inline .select-menu-chevron { margin-left: 0; }
+.select-menu-group { display: grid; gap: 3px; }
+.select-menu-group + .select-menu-group { margin-top: 6px; }
+.select-menu-group > span { padding: 6px 8px 3px; color: var(--muted); font-size: 12px; font-weight: 700; }
+
+.entry-rate { border: 1px solid var(--field-border); border-radius: 12px; background: var(--surface-solid); }
+.entry-rate--loading { padding: 18px 14px; color: var(--muted); font-size: 13px; }
+.entry-rate-summary { width: 100%; min-height: 56px; border: 0; border-radius: inherit; padding: 8px 14px; display: flex; align-items: center; gap: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.entry-rate-summary > svg { flex: 0 0 auto; color: var(--green); }
+.entry-rate-copy { flex: 1; min-width: 0; display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+.entry-rate-copy b { font-size: 15px; overflow-wrap: anywhere; }
+.entry-rate-copy small { color: var(--muted); font-size: 13px; }
+.entry-rate-action { flex: 0 0 auto; color: var(--coral-ink); font-size: 13px; font-weight: 700; }
+.entry-rate-editor { padding: 14px; display: grid; justify-items: start; gap: 10px; }
+.entry-rate-summary + .entry-rate-editor { border-top: 1px solid var(--line); }
+.entry-rate-editor p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.entry-rate > .split-error { padding: 0 14px 12px; display: block; line-height: 1.5; }
+.entry-rate-summary + .split-error { padding-top: 2px; }
+.entry-rate--missing { border-color: var(--warning-border); background: var(--warning-bg); }
+.entry-rate-notice { padding: 14px 14px 0; display: flex; align-items: flex-start; gap: 10px; }
+.entry-rate-notice svg { flex: 0 0 auto; color: var(--warning); }
+.entry-rate-notice span { display: grid; gap: 2px; }
+.entry-rate-notice b { color: var(--ink); font-size: 14px; }
+.entry-rate-notice small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+.rate-field { width: 100%; }
+.rate-field-row { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; white-space: nowrap; }
+.rate-field-row input { min-width: 0; flex: 1; }
+.share-row small { display: block; font-variant-numeric: tabular-nums; }

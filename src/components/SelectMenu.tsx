@@ -16,6 +16,8 @@ export type SelectMenuOption<Value extends string> = {
   detail?: string
   leading?: ReactNode
   searchText?: string
+  /** Options in a row with the same group share a heading. */
+  group?: string
 }
 
 type MenuPosition = {
@@ -25,6 +27,7 @@ type MenuPosition = {
   width: number
 }
 
+const MENU_MIN_WIDTH = { field: 220, compact: 320, inline: 280 }
 const TRIGGER_GAP = 7
 const VIEWPORT_PADDING = 12
 const MENU_MAX_HEIGHT = 340
@@ -82,7 +85,8 @@ export function SelectMenu<Value extends string>({
   renderValue?: (option: SelectMenuOption<Value>) => ReactNode
   title?: string
   value: Value
-  variant?: 'field' | 'compact'
+  /** `inline` is a small borderless trigger for use beside text or an amount. */
+  variant?: 'field' | 'compact' | 'inline'
 }) {
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -98,7 +102,7 @@ export function SelectMenu<Value extends string>({
   const updatePosition = useCallback(() => {
     const menu = menuRef.current!
     const rect = triggerRef.current!.getBoundingClientRect()
-    const preferredWidth = Math.max(rect.width, variant === 'compact' ? 320 : 220)
+    const preferredWidth = Math.max(rect.width, MENU_MIN_WIDTH[variant])
     const width = Math.min(preferredWidth, window.innerWidth - VIEWPORT_PADDING * 2)
     const left = align === 'end'
       ? rect.right - preferredWidth
@@ -218,6 +222,32 @@ export function SelectMenu<Value extends string>({
 
   if (!selectedOption) return null
 
+  const renderOption = (option: SelectMenuOption<Value>) => {
+    const index = options.indexOf(option)
+    const selected = option.value === value
+    return (
+      <button
+        type="button"
+        role="option"
+        aria-label={option.label}
+        aria-selected={selected}
+        className={`select-menu-option${selected ? ' select-menu-option--selected' : ''}`}
+        key={option.value}
+        tabIndex={index === activeIndex ? 0 : -1}
+        onClick={() => select(option)}
+        onFocus={() => setActiveIndex(index)}
+      >
+        {option.leading ? <span className="select-menu-option-leading">{option.leading}</span> : null}
+        <span className="select-menu-option-copy">
+          <b>{option.label}</b>
+          {option.detail ? <small>{option.detail}</small> : null}
+        </span>
+        {selected ? <Check size={17} aria-hidden="true" /> : null}
+      </button>
+    )
+  }
+  const groups = [...new Set(options.map(option => option.group))]
+
   return (
     <>
       <button
@@ -257,27 +287,13 @@ export function SelectMenu<Value extends string>({
             </div>
           ) : null}
           <div className="select-menu-options" role="listbox" aria-label={menuLabel}>
-            {options.map((option, index) => {
-              const selected = option.value === value
-              return (
-                <button
-                  type="button"
-                  role="option"
-                  aria-label={option.label}
-                  aria-selected={selected}
-                  className={`select-menu-option${selected ? ' select-menu-option--selected' : ''}`}
-                  key={option.value}
-                  tabIndex={index === activeIndex ? 0 : -1}
-                  onClick={() => select(option)}
-                  onFocus={() => setActiveIndex(index)}
-                >
-                  {option.leading ? <span className="select-menu-option-leading">{option.leading}</span> : null}
-                  <span className="select-menu-option-copy">
-                    <b>{option.label}</b>
-                    {option.detail ? <small>{option.detail}</small> : null}
-                  </span>
-                  {selected ? <Check size={17} aria-hidden="true" /> : null}
-                </button>
+            {groups.map(group => {
+              const grouped = options.filter(option => option.group === group).map(renderOption)
+              return group === undefined ? grouped : (
+                <div className="select-menu-group" role="group" aria-label={group} key={group}>
+                  <span aria-hidden="true">{group}</span>
+                  {grouped}
+                </div>
               )
             })}
           </div>

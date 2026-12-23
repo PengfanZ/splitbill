@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, ChevronRight, CircleDollarSign, Mic, Pencil, ReceiptText, Sparkles, Trash2, Users } from 'lucide-react'
 import { expenseEntryMembers, isInactiveMember } from '../../domain/memberRemoval'
 import { Avatar } from '../../components/AppShell'
@@ -7,10 +7,11 @@ import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
 import { activityCurrency, currencyLabel, currencySymbol, defaultCurrencyForLocale, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
+import { convertTypedExpense, currenciesInUse, expenseOriginal, formatEntered, lastUsedCurrency } from '../../domain/exchange'
 import { createExactShares, createExpenseTimestamp, createSettlementPayment, equalSharesForSave, equalSplitIsUneven, expensePaidAt, money } from '../../domain/expenses'
 import { fromPaymentTimeInput, toPaymentTimeInput } from '../../domain/paymentTimeInput'
 import { makeId, mergeMemberNames } from '../../domain/members'
-import type { ActivityGroup, Expense, Member, Settlement, SplitMethod } from '../../domain/models'
+import type { ActivityGroup, ExchangeRates, Expense, Member, Settlement, SplitMethod } from '../../domain/models'
 import { useLocalization } from '../../i18n/LocalizationContext'
 import { AiExpenseComposer } from '../aiExpense/AiExpenseComposer'
 import { AiExpenseBatchReview } from '../aiExpense/AiExpenseBatchReview'
@@ -18,6 +19,10 @@ import { VoiceExpenseComposer } from '../aiExpense/VoiceExpenseComposer'
 import type { AiExpenseClient } from '../aiExpense/aiExpenseApi'
 import type { AiExpenseReadyDraft } from '../aiExpense/aiExpenseContract'
 import { createAiDraftFromValues, createExpenseFromAiDraft } from '../aiExpense/aiExpenseDrafts'
+import { EntryCurrencyMenu, EntryRateLine } from '../exchangeRates/EntryCurrencyControls'
+import { checkEntry } from '../exchangeRates/entryCheck'
+import { exchangeRatesClient, type RatesClient } from '../exchangeRates/ratesApi'
+import { useEntryCurrency } from '../exchangeRates/useEntryCurrency'
 import { MAX_ACTIVITY_AMOUNT } from '../sharing/sharedActivity'
 import { ReceiptSplitFlow } from '../receiptSplit/ReceiptSplitFlow'
 import type { ReceiptClient } from '../receiptSplit/receiptApi'
@@ -158,27 +163,38 @@ export type CategorySuggestionOutcome = 'kept' | 'changed'
 
 type ExpenseEntryMode = ExpenseInputTab | 'ai-batch'
 
-export function ExpenseModal({ group, members: allMembers, expense, categoryExpenses = [], aiExpenseClient = null, receiptClient = null, currentMemberId = 'me', onCurrentMemberChange, onEntryTabSelect, onReceiptConfirmed, onClose, onSave, onSaveMany, onCategoriesChange, onCategorySelect, onDelete, saving = false }: {
+export function ExpenseModal({ group, members: allMembers, expense, activityExpenses = [], aiExpenseClient = null, receiptClient = null, ratesClient = exchangeRatesClient, currentMemberId = 'me', onCurrentMemberChange, onEntryTabSelect, onReceiptConfirmed, onClose, onSave, onSaveMany, onCategoriesChange, onCategorySelect, onDelete, saving = false }: {
   onDelete?: () => void
   onCategorySelect?: () => void
-  categoryExpenses?: Expense[]
+  activityExpenses?: Expense[]
   onCategoriesChange?: (change: CategoryChange) => Promise<boolean>
   group: ActivityGroup
   members: Member[]
   expense?: Expense
   aiExpenseClient?: Pick<AiExpenseClient, 'parseBatch'> | null
   receiptClient?: Pick<ReceiptClient, 'parse'> | null
+  ratesClient?: RatesClient
   currentMemberId?: string | null
   onCurrentMemberChange?: (memberId: string) => void
   onEntryTabSelect?: (tab: ExpenseInputTab) => void
   onReceiptConfirmed?: () => void
   onClose: () => void
-  onSave: (expense: Expense, categorySuggestion?: CategorySuggestionOutcome) => void
-  onSaveMany?: (expenses: Expense[]) => void
+  /** `rates` are the activity's new exchange rates, when saving this expense adds or changes any. */
+  onSave: (expense: Expense, categorySuggestion?: CategorySuggestionOutcome, rates?: ExchangeRates) => void
+  onSaveMany?: (expenses: Expense[], rates?: ExchangeRates) => void
   saving?: boolean
 }) {
   const { locale, t } = useLocalization()
   const currency = activityCurrency(group)
+  const amountId = useId()
+  const [original] = useState(() => expense ? expenseOriginal(group, expense) : null)
+  const entry = useEntryCurrency({
+    group,
+    initial: expense ? original?.currency ?? currency : lastUsedCurrency(group, activityExpenses),
+    client: ratesClient,
+  })
+  const foreign = entry.currency !== currency
+  const formatTyped = (value: number) => foreign ? formatEntered(Math.abs(value), entry.currency, locale) : money(value, currency, locale)
   const [title, setTitle] = useState(expense?.title ?? '')
   // Fixed when the form opens: the equal split picks who pays any extra cents from this ID, so the preview matches what is saved.
   const [expenseId] = useState(() => expense?.id ?? makeId('expense'))
@@ -193,7 +209,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const categoryValid = selectedCategoryId === null || activityCategories(group).some(category => category.id === selectedCategoryId)
   const members = useMemo(() => expenseEntryMembers(group, allMembers, expense), [group, allMembers, expense])
   const displayName = (member: Member) => isInactiveMember(group, member.id) ? t('members.inactiveName', { name: member.name }) : member.name
-  const [amount, setAmount] = useState(expense ? expense.amount.toString() : '')
+  const [amount, setAmount] = useState(expense ? (original?.amount ?? expense.amount).toString() : '')
   const paymentTime = usePaymentTimeField(expense ? expensePaidAt(expense) : createExpenseTimestamp())
   // Batch drafts have no Paid on field, so a value left empty on the manual tab must not block them.
   const paidOnValid = paymentTime.valid || editingBatchIndex !== null
@@ -225,7 +241,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
     return members.filter(member => savedParticipantIds.has(member.id)).map(member => member.id)
   })
   const [exactShares, setExactShares] = useState<Record<string, string>>(() => expense?.splitMethod === 'exact'
-    ? Object.fromEntries(members.map(member => [member.id, expense.shares[member.id]?.toString() ?? '']))
+    ? Object.fromEntries(members.map(member => [member.id, (original?.shares ?? expense.shares)[member.id]?.toString() ?? '']))
     : {})
   const numericAmount = Number(amount) || 0
   const equalParticipants = members.filter(member => equalParticipantIds.includes(member.id))
@@ -242,16 +258,25 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
   const payerMember = members.find(member => member.id === payerId)
   const viewer = members.find(member => member.id === currentMemberId)
   const splitSummary = t('expense.equalSummary', { count: equalParticipants.length, unit: t(equalParticipants.length === 1 ? 'common.person' : 'common.people') })
-  const unevenSplit = method === 'equal' && membersValid && equalSplitIsUneven(equalParticipants.length, numericAmount)
-  const splitEach = t('expense.eachAmount', { amount: money(equalParticipants.length ? numericAmount / equalParticipants.length : 0, currency, locale) })
+  const entryCheck = checkEntry(entry, numericAmount, group, activityExpenses.filter(item => item.id !== expense?.id))
+  // In another currency the leftover cent comes from converting, so the note would explain a difference nobody typed.
+  const unevenSplit = !foreign && method === 'equal' && membersValid && equalSplitIsUneven(equalParticipants.length, numericAmount)
+  const perPerson = (amount: number) => equalParticipants.length ? amount / equalParticipants.length : 0
+  // Another currency also shows its value in the main one, once there is a rate.
+  const convertedEach = foreign && entryCheck.mainAmount !== null ? ` · ${money(perPerson(entryCheck.mainAmount), currency, locale)}` : ''
+  const splitEach = `${t('expense.eachAmount', { amount: formatTyped(perPerson(numericAmount)) })}${convertedEach}`
+
+  const typedShares = (typedAmount: number, id: string) => method === 'equal'
+    ? equalSharesForSave(expense, equalParticipants, typedAmount, id)
+    : createExactShares(members, exactShares)
+  /** An expense as typed, turned into the main currency when it was typed in another one. */
+  const toStoredExpense = (typed: Expense) => foreign && entry.rate !== null ? convertTypedExpense(typed, entry.currency, entry.rate, expense) : typed
+  const previewId = editingBatchIndex === null ? expenseId : aiBatchIds[editingBatchIndex]
+  const previewAmount = foreign && method === 'exact' ? exactTotal : numericAmount
+  const preview = toStoredExpense({ id: previewId, groupId: group.id, title, amount: previewAmount, payerId, splitMethod: method, shares: typedShares(previewAmount, previewId), createdAt: '' })
   // What this expense means for the person entering it, before they save.
-  const viewerShare = viewer && numericAmount > 0 && membersValid
-    ? method === 'equal'
-      ? equalSharesForSave(expense, equalParticipants, numericAmount, editingBatchIndex === null ? expenseId : aiBatchIds[editingBatchIndex])[viewer.id] ?? 0
-      : Number(exactShares[viewer.id]) || 0
-    : 0
-  const viewerNet = viewer && numericAmount > 0 && membersValid
-    ? Math.round(((payerId === viewer.id ? numericAmount : 0) - viewerShare) * 100) / 100
+  const viewerNet = viewer && numericAmount > 0 && membersValid && entryCheck.problem === null
+    ? Math.round(((payerId === viewer.id ? preview.amount : 0) - (preview.shares[viewer.id] ?? 0)) * 100) / 100
     : 0
 
   const toggleEqualParticipant = (memberId: string) => {
@@ -315,7 +340,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!title.trim() || numericAmount <= 0 || !splitValid || !categoryValid || !paidOnValid) return
+    if (!title.trim() || numericAmount <= 0 || !splitValid || !categoryValid || !paidOnValid || entryCheck.problem) return
     if (editingBatchIndex !== null) {
       const draft = createAiDraftFromValues({
         amount: numericAmount,
@@ -331,31 +356,30 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
       setEntryMode('ai-batch')
       return
     }
-    const shares = method === 'equal'
-      ? equalSharesForSave(expense, equalParticipants, numericAmount, expenseId)
-      : createExactShares(members, exactShares)
     const savedAt = createExpenseTimestamp()
     const categorySuggestion: CategorySuggestionOutcome | undefined = !categoryChosen
       ? suggestedCategoryId ? 'kept' : undefined
       : overriddenSuggestion ? overriddenSuggestion === categoryId ? 'kept' : 'changed' : undefined
-    const saved: Expense = {
+    const saved = toStoredExpense({
       id: expenseId,
       groupId: group.id,
       title: title.trim(),
       amount: numericAmount,
       payerId,
       splitMethod: method,
-      shares,
+      shares: typedShares(numericAmount, expenseId),
       createdAt: expense?.createdAt ?? savedAt,
       ...(expense ? { updatedAt: savedAt } : {}),
       ...(paymentTime.paidAt ?? expense?.paidAt ? { paidAt: paymentTime.paidAt ?? expense?.paidAt } : {}),
       ...(selectedCategoryId !== null || expense?.categoryId !== undefined ? { categoryId: selectedCategoryId } : {}),
-    }
-    if (categorySuggestion) onSave(saved, categorySuggestion)
+    })
+    const rates = entry.ratesToSave(savedAt)
+    if (rates) onSave(saved, categorySuggestion, rates)
+    else if (categorySuggestion) onSave(saved, categorySuggestion)
     else onSave(saved)
   }
 
-  if (managingCategories && onCategoriesChange) return <CategoryManager group={group} expenses={categoryExpenses} onChange={onCategoriesChange} onClose={() => setManagingCategories(false)} />
+  if (managingCategories && onCategoriesChange) return <CategoryManager group={group} expenses={activityExpenses} onChange={onCategoriesChange} onClose={() => setManagingCategories(false)} />
   return (
     <ModalShell eyebrow={group.name} title={t(entryMode === 'receipt' ? 'receipt.title' : expense ? 'expense.editTitle' : 'expense.addTitle')} onClose={onClose} size={entryMode === 'receipt' ? 'wide' : 'standard'}>
       {group.inactiveMemberIds?.length ? <div className="split-note membership-note" role="status"><Users size={18} /><span>{t(expense ? 'members.editExpenseNote' : 'members.newExpenseNote')}</span></div> : null}
@@ -421,7 +445,8 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
         />
       ) : entryMode === 'manual' ? <form className="expense-form" onSubmit={submit}>
         {aiDraftApplied ? <div className="split-note ai-draft-note" role="status"><Sparkles size={18} /><span><b>{t(editingBatchIndex === null ? 'expense.aiDraftReady' : 'expense.batchEditing', editingBatchIndex === null ? undefined : { current: editingBatchIndex + 1, total: aiBatchDrafts.length })}</b><small>{t(editingBatchIndex === null ? 'expense.aiDraftReview' : 'expense.batchEditingHelp')}</small></span></div> : null}
-        <label className="modal-amount-field">{t('expense.amount')}<span className="modal-amount modal-amount--hero"><i>{currencySymbol(currency, locale)}</i><input autoFocus aria-label={t('expense.amount')} value={amount} onChange={event => setAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={MAX_ACTIVITY_AMOUNT} step="0.01" placeholder="0.00" required /></span></label>
+        <div className="modal-amount-field"><label htmlFor={amountId}>{t('expense.amount')}</label><span className="modal-amount modal-amount--hero"><EntryCurrencyMenu entry={entry} inUse={currenciesInUse(group, activityExpenses)} /><input id={amountId} autoFocus value={amount} onChange={event => setAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={MAX_ACTIVITY_AMOUNT} step="0.01" placeholder="0.00" required /></span></div>
+        <EntryRateLine entry={entry} check={entryCheck} />
         <label>{t('expense.description')}<input value={title} onChange={event => setTitle(event.target.value)} placeholder={t('expense.descriptionPlaceholder')} maxLength={200} required /></label>
         {editingBatchIndex === null ? <label>{t('categories.label')}<CategoryControl group={group} value={selectedCategoryId} onChange={id => {
           if (!categoryChosen) setOverriddenSuggestion(suggestedCategoryId)
@@ -454,14 +479,14 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
             </div>
             <div className="split-preview">
               <span><Users size={18} />{t('expense.eachShare')}</span>
-              <strong>{money(equalParticipants.length ? numericAmount / equalParticipants.length : 0, currency, locale)}</strong>
+              <strong>{formatTyped(perPerson(numericAmount))}{convertedEach}</strong>
             </div>
             {equalParticipants.length ? null : <small className="split-error" role="alert">{t('expense.selectOne')}</small>}
           </div>
         ) : (
           <div className="exact-splits">
-            <div className="exact-heading"><span>{t('expense.enterShares')}</span><b className={exactValid ? 'positive' : remaining < 0 ? 'negative' : ''}>{t(remaining >= 0 ? 'expense.left' : 'expense.over', { amount: money(remaining, currency, locale) })}</b></div>
-            {members.map(member => <label className="share-row" key={member.id}><span><Avatar member={member} size="sm" />{displayName(member)}</span><span className="share-input"><i>{currencySymbol(currency, locale)}</i><input aria-label={t('expense.memberShare', { name: member.name })} type="number" inputMode="decimal" min="0" max={MAX_ACTIVITY_AMOUNT} step="0.01" value={exactShares[member.id] ?? ''} onChange={event => setExactShares(current => ({ ...current, [member.id]: event.target.value }))} onFocus={selectInputContents} placeholder="0.00" /></span></label>)}
+            <div className="exact-heading"><span>{t('expense.enterShares')}</span><b className={exactValid ? 'positive' : remaining < 0 ? 'negative' : ''}>{t(remaining >= 0 ? 'expense.left' : 'expense.over', { amount: formatTyped(remaining) })}</b></div>
+            {members.map(member => <label className="share-row" key={member.id}><span><Avatar member={member} size="sm" />{displayName(member)}{foreign && preview.shares[member.id] ? <small>{money(preview.shares[member.id], currency, locale)}</small> : null}</span><span className="share-input"><i>{currencySymbol(entry.currency, locale)}</i><input aria-label={t('expense.memberShare', { name: member.name })} type="number" inputMode="decimal" min="0" max={MAX_ACTIVITY_AMOUNT} step="0.01" value={exactShares[member.id] ?? ''} onChange={event => setExactShares(current => ({ ...current, [member.id]: event.target.value }))} onFocus={selectInputContents} placeholder="0.00" /></span></label>)}
           </div>
         )}
         </> : (
@@ -493,7 +518,7 @@ export function ExpenseModal({ group, members: allMembers, expense, categoryExpe
           </div>
         ) : null}
         {expense ? <div className="split-note edit-note"><Pencil size={17} /><span>{method === 'equal' ? t('expense.editEqualNote') : t('expense.editExactNote', { count: members.length })}</span></div> : null}
-        <div className="modal-actions">{expense && onDelete ? <Button variant="ghost" className="expense-delete-action" onClick={onDelete}><Trash2 size={16} />{t('expense.delete')}</Button> : null}<Button className={editingBatchIndex === null ? 'modal-cancel' : undefined} onClick={editingBatchIndex === null ? onClose : () => { setEditingBatchIndex(null); setEntryMode('ai-batch') }}>{t(editingBatchIndex === null ? 'common.cancel' : 'expense.batchBack')}</Button><Button variant="primary" type="submit" disabled={!splitValid || !categoryValid || !paidOnValid || saving}>{t(editingBatchIndex === null ? (expense ? 'expense.saveChanges' : 'expense.save') : 'expense.batchUpdate')}</Button></div>
+        <div className="modal-actions">{expense && onDelete ? <Button variant="ghost" className="expense-delete-action" onClick={onDelete}><Trash2 size={16} />{t('expense.delete')}</Button> : null}<Button className={editingBatchIndex === null ? 'modal-cancel' : undefined} onClick={editingBatchIndex === null ? onClose : () => { setEditingBatchIndex(null); setEntryMode('ai-batch') }}>{t(editingBatchIndex === null ? 'common.cancel' : 'expense.batchBack')}</Button><Button variant="primary" type="submit" disabled={!splitValid || !categoryValid || !paidOnValid || Boolean(entryCheck.problem) || saving}>{t(editingBatchIndex === null ? (expense ? 'expense.saveChanges' : 'expense.save') : 'expense.batchUpdate')}</Button></div>
       </form> : null}
     </ModalShell>
   )

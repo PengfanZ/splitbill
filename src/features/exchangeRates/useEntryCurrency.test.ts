@@ -128,6 +128,29 @@ describe('useEntryCurrency', () => {
     expect(result.current.rate).toBe(161.74)
   })
 
+  it('has no rate while the typed one is unusable, and goes back to the last good one', () => {
+    const { result } = setup(withRates({ JPY: 150 }), undefined, 'JPY')
+    act(() => result.current.setRate(155))
+    act(() => result.current.setRate(null))
+    expect(result.current).toMatchObject({ rate: null, status: 'idle' })
+    expect(result.current.ratesToSave(now)).toBeUndefined()
+    act(() => result.current.discardUnusableRate())
+    expect(result.current.rate).toBe(155)
+    act(() => result.current.setRate(null))
+    act(() => result.current.setCurrency('USD'))
+    act(() => result.current.setCurrency('JPY'))
+    expect(result.current.rate).toBe(155)
+  })
+
+  it('follows the main currency when another person changes it, unless another one was picked', () => {
+    const { result, rerender } = setup(plain)
+    rerender({ group: { ...plain, currency: 'EUR' } })
+    expect(result.current).toMatchObject({ main: 'EUR', currency: 'EUR', rate: 1 })
+    act(() => result.current.setCurrency('EUR'))
+    rerender({ group: plain })
+    expect(result.current.currency).toBe('USD')
+  })
+
   it('does not ask twice while waiting', () => {
     const { result, client } = setup(plain, { latest: vi.fn().mockReturnValue(deferred().promise) })
     act(() => result.current.setCurrency('JPY'))

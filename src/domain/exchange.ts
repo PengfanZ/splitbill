@@ -1,5 +1,5 @@
 import { activityCurrency, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, type CurrencyCode } from './currency'
-import { byExtraCentOrder, equalSharesForSave } from './expenses'
+import { byExtraCentOrder, equalSharesForSave, spendingExpenses } from './expenses'
 import type { ActivityGroup, ExchangeRates, Expense, OriginalAmount } from './models'
 
 /*
@@ -46,6 +46,15 @@ export function expenseOriginal(group: CurrencyGroup, expense: Expense): Origina
 export function currenciesInUse(group: CurrencyGroup, expenses: Expense[]): CurrencyCode[] {
   const used = new Set(expenses.map(expense => expenseOriginal(group, expense)?.currency))
   return [activityCurrency(group), ...SUPPORTED_CURRENCIES.filter(currency => used.has(currency))]
+}
+
+/** The currency of the expense added last, which the next one starts in. */
+export function lastUsedCurrency(group: CurrencyGroup, expenses: Expense[]): CurrencyCode {
+  const addedAt = (expense: Expense) => Date.parse(expense.createdAt) || 0
+  const [first, ...others] = spendingExpenses(expenses)
+  if (!first) return activityCurrency(group)
+  const last = others.reduce((latest, expense) => addedAt(expense) > addedAt(latest) ? expense : latest, first)
+  return expenseOriginal(group, last)?.currency ?? activityCurrency(group)
 }
 
 export function withOriginal(expense: Expense, currency: CurrencyCode, amount: number, shares?: Record<string, number>): Expense {

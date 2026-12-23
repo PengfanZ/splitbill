@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   activityCurrency,
   currencyLabel,
+  currencyName,
   currencySymbol,
   currencySymbolFromParts,
   defaultCurrencyForLocale,
@@ -19,6 +20,14 @@ describe('activity currency', () => {
     expect(activityCurrency({ currency: 'CNY' })).toBe('CNY')
     expect(activityCurrency({})).toBe('USD')
     expect(activityCurrency({ currency: 'BTC' as 'USD' })).toBe('USD')
+  })
+
+  it('names every currency in both languages', () => {
+    expect(SUPPORTED_CURRENCIES.map(currency => currencyName(currency, 'en'))).toEqual([
+      'US dollar', 'Euro', 'British pound', 'Chinese yuan', 'Japanese yen', 'Canadian dollar', 'Australian dollar', 'Hong Kong dollar',
+      'Singapore dollar', 'Korean won', 'Indian rupee', 'Swiss franc', 'New Zealand dollar', 'New Taiwan dollar', 'Thai baht',
+    ])
+    expect(currencyName('JPY', 'zh-CN')).toBe('日元')
   })
 
   it('uses CNY for Simplified Chinese and USD for other locales', () => {

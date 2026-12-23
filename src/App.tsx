@@ -13,7 +13,8 @@ import { categoryMutationEvent, persistCategoryChange } from './features/categor
 import { calculateMemberBalance, isSettlementPayment, money, spendingExpenses } from './domain/expenses'
 import { CURRENT_USER } from './domain/members'
 import { activeActivityMembers, isInactiveMember, removeActivityFriend, restoreActivityFriend } from './domain/memberRemoval'
-import type { ActivityGroup, Expense, Settlement } from './domain/models'
+import { applyExchangeRates } from './domain/exchange'
+import type { ActivityGroup, ExchangeRates, Expense, Settlement } from './domain/models'
 import type { AiExpenseClient } from './features/aiExpense/aiExpenseApi'
 import { withAiExpenseAnalytics } from './features/aiExpense/aiExpenseAnalytics'
 import { GroupDashboard } from './features/activity/ActivityDashboard'
@@ -39,6 +40,7 @@ import {
   addLocalExpense,
   addLocalExpenses,
   addLocalFriends,
+  applyLocalExchangeRates,
   createActivityFriends,
   createLocalActivity,
   deleteLocalActivity,
@@ -47,6 +49,7 @@ import {
   updateLocalActivityCurrency,
   updateLocalExpense,
 } from './features/activity/activityState'
+import type { RatesClient } from './features/exchangeRates/ratesApi'
 import { IdentityModal } from './features/identity/IdentityModal'
 import type { LiveActivityClient } from './features/liveSharing/liveActivityConfig'
 import { LiveActivityStatusBanner } from './features/liveSharing/LiveActivityStatusBanner'
@@ -80,6 +83,7 @@ type AppProps = {
   analyticsClient?: AnalyticsClient | null
   feedbackClient?: Pick<FeedbackClient, 'submit'> | null
   liveActivityClient?: LiveActivityClient | null
+  ratesClient?: RatesClient
   receiptClient?: Pick<ReceiptClient, 'parse'> | null
 }
 type ConfirmationRequest = {
@@ -103,6 +107,12 @@ const AgentGuideModal = lazy(() => import('./features/mcp/AgentGuideModal').then
 const RatingPrompt = lazy(() => import('./features/feedback/RatingPrompt').then(module => ({ default: module.RatingPrompt })))
 const CsvExportModal = lazy(() => import('./features/dataExport/CsvExportModal').then(module => ({ default: module.CsvExportModal })))
 
+/** Part of a save's key: the same main-currency amount can come from another currency or rate. */
+const currencyKey = (expense: Expense, rates?: ExchangeRates) => [
+  ...(expense.original ? [expense.original.currency, expense.original.amount] : []),
+  ...(rates ? [rates.values] : []),
+]
+
 const EXPENSE_INPUT_TAB_EVENTS: Record<ExpenseInputTab, AnalyticsEvent> = {
   manual: 'expense_input_manual_selected',
   'ai-text': 'expense_input_ai_text_selected',
@@ -110,7 +120,7 @@ const EXPENSE_INPUT_TAB_EVENTS: Record<ExpenseInputTab, AnalyticsEvent> = {
   receipt: 'expense_input_receipt_selected',
 }
 
-function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedbackClient = null, liveActivityClient, receiptClient = null }: AppProps = {}) {
+function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedbackClient = null, liveActivityClient, ratesClient, receiptClient = null }: AppProps = {}) {
   const [state, setState] = usePersistedState()
   const [identity, setIdentity] = useIdentity()
   const [activityIdentities, setActivityIdentities] = useActivityIdentitySelections()
@@ -478,15 +488,16 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     setFriendRemoval({ scope: activeIdentityScope, memberId: member.id })
   }
 
-  const addExpense = async (expense: Expense, categorySuggestion?: CategorySuggestionOutcome) => {
+  const addExpense = async (expense: Expense, categorySuggestion?: CategorySuggestionOutcome, rates?: ExchangeRates) => {
     const trackCategorySuggestion = (surface: AnalyticsSurface) => {
       if (categorySuggestion) analyticsClient?.track(`category_suggestion_${categorySuggestion}`, surface, locale)
     }
     if (liveActivity) {
+      const activity = rates ? applyExchangeRates(liveActivity, rates) : liveActivity
       const saved = await live.save(
-        { ...liveActivity, expenses: [expense, ...liveActivity.expenses] },
+        { ...activity, expenses: [expense, ...activity.expenses] },
         t('live.addedExpense', { title: expense.title }),
-        JSON.stringify(['add-expense', expense.title, expense.amount, expense.payerId, expense.splitMethod, expense.shares]),
+        JSON.stringify(['add-expense', expense.title, expense.amount, expense.payerId, expense.splitMethod, expense.shares, ...currencyKey(expense, rates)]),
       )
       if (saved) {
         analyticsClient?.track('expense_added', 'live', locale)
@@ -495,7 +506,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
       }
       return
     }
-    setState(current => addLocalExpense(current, expense))
+    setState(current => addLocalExpense(rates ? applyLocalExchangeRates(current, expense.groupId, rates) : current, expense))
     analyticsClient?.track('expense_added', 'local', locale)
     trackCategorySuggestion('local')
     setEditingExpense(null)
@@ -523,16 +534,17 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     closeExpenseModal()
   }
 
-  const updateExpense = async (expense: Expense) => {
+  const updateExpense = async (expense: Expense, _categorySuggestion?: CategorySuggestionOutcome, rates?: ExchangeRates) => {
     if (liveActivity) {
+      const activity = rates ? applyExchangeRates(liveActivity, rates) : liveActivity
       const saved = await live.save({
-        ...liveActivity,
-        expenses: liveActivity.expenses.map(item => item.id === expense.id ? expense : item),
-      }, t('live.updatedExpense', { title: expense.title }), JSON.stringify(['update-expense', expense.id, expense.title, expense.amount, expense.payerId, expense.splitMethod, expense.shares]))
+        ...activity,
+        expenses: activity.expenses.map(item => item.id === expense.id ? expense : item),
+      }, t('live.updatedExpense', { title: expense.title }), JSON.stringify(['update-expense', expense.id, expense.title, expense.amount, expense.payerId, expense.splitMethod, expense.shares, ...currencyKey(expense, rates)]))
       if (saved) closeExpenseModal()
       return
     }
-    setState(current => updateLocalExpense(current, expense))
+    setState(current => updateLocalExpense(rates ? applyLocalExchangeRates(current, expense.groupId, rates) : current, expense))
     setActivityFeedback({ groupId: expense.groupId, message: t('feedback.updatedExpense', { title: expense.title }) })
     setEditingExpense(null)
     setModal(null)
@@ -802,7 +814,8 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         <ExpenseModal
           onCategoriesChange={liveEditBlocked ? undefined : changeActivityCategories}
           onCategorySelect={() => analyticsClient?.track('category_selected', analyticsSurface, locale)}
-          categoryExpenses={activeExpenses}
+          activityExpenses={activeExpenses}
+          ratesClient={ratesClient}
           group={activeGroup}
           members={activeMembers}
           expense={editingExpense ?? undefined}

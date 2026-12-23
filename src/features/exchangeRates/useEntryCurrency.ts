@@ -14,7 +14,10 @@ export type EntryCurrency = {
   rate: number | null
   status: 'idle' | 'loading' | 'failed'
   retry: () => void
-  setRate: (rate: number) => void
+  /** Uses a typed rate, or none while what is typed (null) can't be used. */
+  setRate: (rate: number | null) => void
+  /** Goes back to the last rate that could be used. */
+  discardUnusableRate: () => void
   fetchTodaysRate: () => void
   /** The activity's rates once this entry is saved, or undefined when they stay as they are. */
   ratesToSave: (setAt: string) => ExchangeRates | undefined
@@ -28,13 +31,16 @@ const valuesFor = (main: CurrencyCode, rates: RateSet | null | undefined) => rat
  */
 export function useEntryCurrency({ group, initial, client }: { group: ActivityGroup; initial: CurrencyCode; client: RatesClient }): EntryCurrency {
   const main = activityCurrency(group)
-  const [currency, selectCurrency] = useState(initial)
+  // Null follows the main currency, which someone else can change while the form is open.
+  const [chosen, setChosen] = useState<CurrencyCode | null>(initial === main ? null : initial)
+  const currency = chosen ?? main
   const [fetched, setFetched] = useState<ExchangeRates | null>(null)
   const [typed, setTyped] = useState<RateSet | null>(null)
+  const [unusable, setUnusable] = useState(false)
   const [request, setRequest] = useState<EntryCurrency['status']>('idle')
   const activityRates: ExchangeRates['values'] = valuesFor(main, group.rates)
   const available: ExchangeRates['values'] = { ...valuesFor(main, fetched), ...activityRates, ...valuesFor(main, typed) }
-  const rate = currency === main ? 1 : available[currency] ?? null
+  const rate = currency === main ? 1 : unusable ? null : available[currency] ?? null
 
   const load = async (onLoaded?: (rates: ExchangeRates) => boolean) => {
     setRequest('loading')
@@ -46,7 +52,9 @@ export function useEntryCurrency({ group, initial, client }: { group: ActivityGr
       setRequest('failed')
     }
   }
-  const setRate = (value: number) => {
+  const setRate = (value: number | null) => {
+    setUnusable(value === null)
+    if (value === null) return
     setTyped(current => ({ base: main, values: { ...valuesFor(main, current), [currency]: value } }))
     setRequest('idle')
   }
@@ -55,15 +63,17 @@ export function useEntryCurrency({ group, initial, client }: { group: ActivityGr
     main,
     currency,
     setCurrency: next => {
-      selectCurrency(next)
+      setChosen(next === main ? null : next)
+      setUnusable(false)
       if (request === 'loading') return
       if (next !== main && available[next] === undefined) void load()
       else setRequest('idle')
     },
     rate,
-    status: rate === null && request !== 'loading' ? 'failed' : request,
+    status: rate === null && !unusable && request !== 'loading' ? 'failed' : request,
     retry: () => void load(),
     setRate,
+    discardUnusableRate: () => setUnusable(false),
     fetchTodaysRate: () => void load(rates => {
       const today = rates.values[currency]
       if (today === undefined) return false

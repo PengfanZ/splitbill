@@ -9,6 +9,7 @@ import {
   formatEntered,
   formatInView,
   fromMainAmount,
+  lastUsedCurrency,
   mergeRates,
   paidAmountLabel,
   rateDirection,
@@ -113,6 +114,16 @@ describe('reading what was typed', () => {
     expect(expenseOriginal({ currency: 'GBP', rates }, saved)).toBeNull()
     expect(expenseOriginal({ currency: 'USD', rates: { ...rates, values: {} } }, saved)).toBeNull()
     expect(expenseOriginal(trip, { ...saved, original: { ...saved.original!, currency: 'USD' } })).toBeNull()
+  })
+
+  it('starts a new expense in the currency of the one added last', () => {
+    const dinner = typed({ id: 'dinner', createdAt: '2026-12-22T02:00:00.000Z', paidAt: '2026-12-01T00:00:00.000Z' })
+    const payment = { ...saved, id: 'paid', kind: 'settlement' as const, createdAt: '2026-12-23T00:00:00.000Z' }
+    expect(lastUsedCurrency(trip, [])).toBe('USD')
+    expect(lastUsedCurrency(trip, [saved])).toBe('JPY')
+    expect(lastUsedCurrency(trip, [saved, dinner])).toBe('USD')
+    expect(lastUsedCurrency(trip, [dinner, { ...saved, createdAt: 'Just now', original: { ...saved.original!, savedAt: 'Just now' } }])).toBe('USD')
+    expect(lastUsedCurrency(trip, [payment, saved])).toBe('JPY')
   })
 
   it('lists the currencies in use, main currency first', () => {

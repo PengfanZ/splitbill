@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap');
 @import './features/categories/categories.css';
+@import './features/exchangeRates/exchangeRates.css';
 @import './features/mcp/agentLink.css';
 @import './features/mcp/agentGuide.css';
 
@@ -322,7 +323,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .modal-amount { display: flex; align-items: center; height: 60px; border: 1px solid var(--field-border); border-radius: 10px; background: var(--surface-solid); padding-left: 14px; }
 .modal-amount i { font-family: var(--serif); font-size: 25px; color: var(--ink); font-style: normal; }
 .modal-amount input { font-family: var(--serif); font-size: 30px; width: 100%; height: 58px; }
-.modal-amount-field { justify-items: center; text-align: center; }
+.modal-amount-field { display: grid; gap: 7px; justify-items: center; text-align: center; }
 .modal-amount--hero { width: min(280px, 100%); height: 76px; border: 0; border-bottom: 2px solid var(--coral-action); border-radius: 0; padding-left: 0; background: transparent; justify-content: center; }
 .modal-amount--hero i { font-size: 32px; color: var(--muted); }
 .modal-amount--hero input { height: 74px; border: 0; background: transparent; font-size: 48px; text-align: center; }
