@@ -1,0 +1,50 @@
+# csv everyone en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,Stay,48000.00,Alex,Alex,24000.00,48000.00,24000.00,,,,JPY,equal,ryokan
+expense,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,Stay,48000.00,Alex,Maya,24000.00,0.00,-24000.00,,,,JPY,equal,ryokan
+expense,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,Transport,1101.00,Maya,Alex,550.50,0.00,-550.50,,,,JPY,equal,bus
+expense,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,Transport,1101.00,Maya,Maya,550.50,1101.00,550.50,,,,JPY,equal,bus
+# csv one person en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,Stay,48000.00,Alex,Alex,24000.00,48000.00,24000.00,,,,JPY,equal,ryokan
+expense,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,Transport,1101.00,Maya,Alex,550.50,0.00,-550.50,,,,JPY,equal,bus
+# summary en
+Tally summary — Kyoto
+Total spent: ¥49,101.00
+
+Expenses
+• Ryokan — ¥48,000.00, paid by Alex (split equally)
+• Bus pass — ¥1,101.00, paid by Maya (split equally)
+
+Recorded settlements
+• No settlement payments recorded.
+
+Suggested payments
+• Maya pays Alex ¥23,449.50
+
+Shared from Tally · https://pengfanz.github.io/splitbill/
+# csv everyone zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,住宿,48000.00,Alex,Alex,24000.00,48000.00,24000.00,,,,JPY,平均分摊,ryokan
+支出,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,住宿,48000.00,Alex,Maya,24000.00,0.00,-24000.00,,,,JPY,平均分摊,ryokan
+支出,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,交通,1101.00,Maya,Alex,550.50,0.00,-550.50,,,,JPY,平均分摊,bus
+支出,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,交通,1101.00,Maya,Maya,550.50,1101.00,550.50,,,,JPY,平均分摊,bus
+# csv one person zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-11-20T03:00:00.000Z,2026-11-20T03:00:00.000Z,2026-11-22T09:15:00.000Z,Ryokan,住宿,48000.00,Alex,Alex,24000.00,48000.00,24000.00,,,,JPY,平均分摊,ryokan
+支出,2026-11-19T01:30:00.000Z,2026-11-21T04:00:00.000Z,,Bus pass,交通,1101.00,Maya,Alex,550.50,0.00,-550.50,,,,JPY,平均分摊,bus
+# summary zh-CN
+Tally 总结 — Kyoto
+总支出：¥49,101.00
+
+支出记录
+• Ryokan — ¥48,000.00，由 Alex 付款（平均分摊）
+• Bus pass — ¥1,101.00，由 Maya 付款（平均分摊）
+
+已记录的还款
+• 还没有还款记录。
+
+建议付款
+• Maya 向 Alex 支付 ¥23,449.50
+
+通过 Tally 分享 · https://pengfanz.github.io/splitbill/

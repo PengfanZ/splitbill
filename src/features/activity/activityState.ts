@@ -1,5 +1,6 @@
-import type { PersistedState, Expense, Member } from '../../domain/models'
+import type { ExchangeRates, PersistedState, Expense, Member } from '../../domain/models'
 import type { CurrencyCode } from '../../domain/currency'
+import { applyExchangeRates, changeMainCurrency } from '../../domain/exchange'
 import { ACTIVITY_EMOJIS, FRIEND_COLORS, initialsFor, makeId } from '../../domain/members'
 import { hasEligibleExpenseMembers, removeActivityFriend, restoreActivityFriend } from '../../domain/memberRemoval'
 
@@ -34,7 +35,20 @@ export function updateLocalActivityCurrency(state: PersistedState, groupId: stri
   if (!state.groups.some(group => group.id === groupId)) return state
   return {
     ...state,
-    groups: state.groups.map(group => group.id === groupId ? { ...group, currency } : group),
+    groups: state.groups.map(group => group.id === groupId ? changeMainCurrency(group, currency) : group),
+  }
+}
+
+/** Sets the activity's rates and recalculates what was entered in each currency whose rate changed. */
+export function applyLocalExchangeRates(state: PersistedState, groupId: string, rates: ExchangeRates): PersistedState {
+  const group = state.groups.find(item => item.id === groupId)
+  if (!group) return state
+  const updated = applyExchangeRates({ group, expenses: state.expenses.filter(expense => expense.groupId === groupId) }, rates)
+  const expenses = new Map(updated.expenses.map(expense => [expense.id, expense]))
+  return {
+    ...state,
+    groups: state.groups.map(item => item.id === groupId ? updated.group : item),
+    expenses: state.expenses.map(expense => expense.groupId === groupId ? expenses.get(expense.id)! : expense),
   }
 }
 

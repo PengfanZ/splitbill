@@ -15,7 +15,7 @@ Production enables the feature only when the Edge Function secrets are configure
 
 ## Why this design is safe to trial
 
-1. The browser sends only the typed description or temporary recording, any clarification answer, current currency, resolved interface locale, and the current activity’s member IDs and names. Voice is converted locally to mono 16 kHz PCM WAV, capped at 60 seconds, and never stored by Tally.
+1. The browser sends only the typed description or temporary recording, any clarification answer, the currency chosen for the expense, resolved interface locale, and the current activity’s member IDs and names. Voice is converted locally to mono 16 kHz PCM WAV, capped at 60 seconds, and never stored by Tally.
 2. The OpenRouter key exists only in the Supabase Edge Function.
 3. Tiny, clearly incomplete category-only descriptions receive a deterministic, localized clarification before any provider request or quota consumption.
 4. Substantive descriptions in any language, dialect, shorthand, or mixed language go to the model; language-specific regexes never block them.
@@ -152,7 +152,7 @@ Receipt traffic has separate client and project budgets from text and voice expe
 
 The experiment accepts common browser-decodable JPEG, PNG, WebP, HEIC, and HEIF selections. HEIC/HEIF is converted locally and therefore depends on the browser's decoder; when decoding is unavailable, Tally asks the user to choose a JPEG/PNG/WebP copy instead of uploading the original format.
 
-Before sharing the experiment, verify a clear printed receipt, a receipt with item modifiers, a shared dish, a discount, tax/service charges, a custom tip, an unresolved line, a currency mismatch, and a malformed model response. Confirm that no expense is saved until the final review succeeds and that the person totals always equal the receipt total exactly.
+Before sharing the experiment, verify a clear printed receipt, a receipt with item modifiers, a shared dish, a discount, tax/service charges, a custom tip, an unresolved line, a receipt in another currency than the activity's, and a malformed model response. Confirm that no expense is saved until the final review succeeds and that the person totals always equal the receipt total exactly.
 
 ### 3. Kill switches and rollback
 

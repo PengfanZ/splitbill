@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SelectMenu, type SelectMenuOption } from './SelectMenu'
@@ -34,6 +34,22 @@ async function openMenuAt(layout: { triggerTop: number; menuHeight: number }, vi
 }
 
 describe('SelectMenu', () => {
+  it('puts options under group headings and still moves through them in order', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<SelectMenu value="beta" variant="inline" options={[
+      { value: 'alpha', label: 'Alpha', group: 'Recent' },
+      { value: 'beta', label: 'Beta', group: 'Recent' },
+      { value: 'gamma', label: 'Gamma', group: 'More' },
+    ]} onChange={onChange} ariaLabel="Choose item" menuLabel="Items" />)
+    await user.click(screen.getByRole('button', { name: 'Choose item' }))
+    expect(within(screen.getByRole('group', { name: 'Recent' })).getAllByRole('option').map(option => option.textContent)).toEqual(['Alpha', 'Beta'])
+    expect(within(screen.getByRole('group', { name: 'More' })).getAllByRole('option')).toHaveLength(1)
+    expect(screen.getByText('More')).toBeVisible()
+    expect(screen.getByRole('option', { name: 'Beta' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('gamma')
+  })
   it('offers a keyboard accessible footer action without selecting a value', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

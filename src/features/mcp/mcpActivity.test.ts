@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { convertTypedExpense, expenseOriginal, paidAmountLabel } from '../../domain/exchange'
+import { calculateMemberBalance } from '../../domain/expenses'
 import { isSharedActivity } from '../sharing/sharedActivity'
 import { tokyoActivity, tokyoExpense } from '../../test/mcpFixtures'
 import {
@@ -438,5 +440,49 @@ describe('planExpenseDeletion', () => {
     expect(plan.activity.expenses).toEqual([keep])
     expect(() => planExpenseDeletion(tokyoActivity(), 'expense-suica', '2026-09-19T00:00:00.000Z')).toThrow('changed since you read it')
     expect(() => planExpenseDeletion(tokyoActivity(), 'gone', '2026-09-20T03:00:00.000Z')).toThrow('No expense with id "gone"')
+  })
+})
+
+describe('expenses entered in another currency', () => {
+  const base = tokyoActivity()
+  const later = new Date('2026-10-05T10:00:00.000Z')
+  const museum = convertTypedExpense(tokyoExpense({ id: 'museum', title: 'Museum', amount: 30, splitMethod: 'exact', shares: { me: 10, 'friend-leo': 20 } }), 'USD', 0.01)
+  const activity = {
+    ...tokyoActivity([museum]),
+    group: { ...base.group, rates: { base: 'JPY' as const, setAt: '2026-09-20T00:00:00.000Z', values: { USD: 0.01 } } },
+  }
+  const version = museum.createdAt
+
+  it('reports what was typed beside the amount in the activity’s currency', () => {
+    expect(isSharedActivity(activity)).toBe(true)
+    expect(describeExpense(activity, museum)).toMatchObject({ amount: 3000, original: { currency: 'USD', amount: 30 } })
+    expect(describeExpense(activity, tokyoExpense())).not.toHaveProperty('original')
+  })
+
+  it('keeps what was typed when an edit leaves the amount and split alone', () => {
+    for (const changes of [{ title: 'Art museum' }, { payer: 'Leo' }, { amount: 3000, split: { method: 'exact' as const, shares: { Mia: 1000, Leo: 2000 } } }]) {
+      const { activity: next, after } = planExpenseUpdate(activity, 'museum', version, changes, later)
+      expect(expenseOriginal(next.group, after)).toEqual({ ...museum.original, savedAt: later.toISOString() })
+      expect(isSharedActivity(next)).toBe(true)
+    }
+  })
+
+  it('drops it when the amount or the split changes', () => {
+    const exact = (shares: Record<string, number>) => ({ method: 'exact' as const, shares })
+    for (const changes of [
+      { amount: 4000, split: exact({ Mia: 1000, Leo: 3000 }) },
+      { split: exact({ Mia: 1500, Leo: 1500 }) },
+      { split: exact({ Mia: 1000, Sam: 2000 }) },
+      { split: { method: 'equal' as const } },
+    ]) expect(planExpenseUpdate(activity, 'museum', version, changes, later).after).not.toHaveProperty('original')
+  })
+
+  it('stays right after agent server 0.2.1 changes the amount and leaves what was typed behind', () => {
+    const edited = { ...museum, amount: 5000, shares: { me: 1000, 'friend-leo': 4000 }, updatedAt: later.toISOString() }
+    const next = { ...activity, expenses: [edited] }
+    expect(isSharedActivity(next)).toBe(true)
+    expect(calculateMemberBalance('friend-leo', next.expenses)).toBe(-4000)
+    expect(paidAmountLabel(next.group, edited, { main: 'JPY', currency: 'JPY', rate: 1 }, ['JPY'], 'en')).toBe('¥5,000.00')
+    expect(describeExpense(next, edited)).not.toHaveProperty('original')
   })
 })

@@ -1,0 +1,7 @@
+balances
+me 198.0000
+maya -122.0000
+leo -76.0000
+suggested payments
+maya -> me 122
+leo -> me 76

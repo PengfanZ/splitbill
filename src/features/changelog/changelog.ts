@@ -2,7 +2,7 @@ import type { AppLocale, TranslationKey } from '../../i18n/localization'
 
 export const CHANGELOG_SEEN_STORAGE_KEY = 'tally:changelog-seen:v1'
 
-export type ChangelogIcon = 'aiText' | 'aiVoice' | 'aiReview' | 'live' | 'share' | 'settle' | 'polish' | 'theme' | 'receipt' | 'csv' | 'agent'
+export type ChangelogIcon = 'aiText' | 'aiVoice' | 'aiReview' | 'live' | 'share' | 'settle' | 'polish' | 'theme' | 'receipt' | 'csv' | 'agent' | 'currency'
 
 export type ChangelogEntry = {
   id: string
@@ -17,6 +17,17 @@ export type ChangelogEntry = {
 }
 
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
+  {
+    id: '2026-12-multi-currency',
+    releasedOn: '2026-12-22',
+    titleKey: 'changelog.release.multiCurrencyTitle',
+    summaryKey: 'changelog.release.multiCurrencySummary',
+    items: [
+      { icon: 'currency', titleKey: 'changelog.item.entryCurrencyTitle', descriptionKey: 'changelog.item.entryCurrencyDescription' },
+      { icon: 'polish', titleKey: 'changelog.item.viewCurrencyTitle', descriptionKey: 'changelog.item.viewCurrencyDescription' },
+      { icon: 'settle', titleKey: 'changelog.item.settleCurrencyTitle', descriptionKey: 'changelog.item.settleCurrencyDescription' },
+    ],
+  },
   {
     id: '2026-11-payment-time',
     releasedOn: '2026-11-15',

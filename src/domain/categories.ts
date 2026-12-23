@@ -61,13 +61,14 @@ export function categoryNameError(name: string, categories: ExpenseCategory[], e
   return null
 }
 export function categorySummary(group: ActivityGroup, expenses: Expense[]) {
-  const entries = new Map<string, { category: ExpenseCategory; cents: number; count: number }>()
+  const entries = new Map<string, { category: ExpenseCategory; cents: number; count: number; expenses: Expense[] }>()
   for (const expense of expenses) {
     if (expense.groupId !== group.id || expense.kind === 'settlement') continue
     const category = expenseCategory(group, expense)
-    const entry = entries.get(category.id) ?? { category, cents: 0, count: 0 }
+    const entry = entries.get(category.id) ?? { category, cents: 0, count: 0, expenses: [] }
     entry.cents += Math.round(expense.amount * 100)
     entry.count++
+    entry.expenses.push(expense)
     entries.set(category.id, entry)
   }
   return [...entries.values()].sort((a, b) => b.cents - a.cents || a.category.id.localeCompare(b.category.id))

@@ -1,0 +1,58 @@
+.entry-rate { border: 1px solid var(--field-border); border-radius: 12px; background: var(--surface-solid); }
+.entry-rate--loading { padding: 18px 14px; color: var(--muted); font-size: 13px; }
+.entry-rate-summary { width: 100%; min-height: 56px; border: 0; border-radius: inherit; padding: 8px 14px; display: flex; align-items: center; gap: 10px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.entry-rate-summary > svg { flex: 0 0 auto; color: var(--green); }
+.entry-rate-copy { flex: 1; min-width: 0; display: grid; gap: 1px; font-variant-numeric: tabular-nums; }
+.entry-rate-copy b { font-size: 15px; overflow-wrap: anywhere; }
+.entry-rate-copy small { color: var(--muted); font-size: 13px; }
+.entry-rate-action { flex: 0 0 auto; color: var(--coral-ink); font-size: 13px; font-weight: 700; }
+.entry-rate-editor { padding: 14px; display: grid; justify-items: start; gap: 10px; }
+.entry-rate-summary + .entry-rate-editor { border-top: 1px solid var(--line); }
+.entry-rate-editor p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.entry-rate > .split-error { padding: 0 14px 12px; display: block; line-height: 1.5; }
+.entry-rate-summary + .split-error { padding-top: 2px; }
+.entry-rate--missing { border-color: var(--warning-border); background: var(--warning-bg); }
+.entry-rate-notice { padding: 14px 14px 0; display: flex; align-items: flex-start; gap: 10px; }
+.entry-rate-notice svg { flex: 0 0 auto; color: var(--warning); }
+.entry-rate-notice span { display: grid; gap: 2px; }
+.entry-rate-notice b { color: var(--ink); font-size: 14px; }
+.entry-rate-notice small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+
+.rate-field { width: 100%; }
+.rate-field-row { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; white-space: nowrap; }
+.rate-field-row input { min-width: 0; flex: 1; }
+.share-row small { display: block; font-variant-numeric: tabular-nums; }
+
+.view-currency.select-menu-trigger { border: 1px solid var(--control-border); border-radius: var(--radius-control); padding: 0 10px 0 14px; background: var(--surface-solid); }
+.balance-card-main > .view-currency { align-self: flex-start; margin-right: auto; }
+
+.activity-options-field p { margin: 0; font-size: 12px; line-height: 1.5; }
+.activity-rates { border: 1px solid var(--field-border); border-radius: 12px; background: var(--surface-solid); }
+.activity-rates-form { display: grid; gap: 14px; }
+.activity-rates-heading { padding: 12px 14px; display: grid; gap: 2px; }
+.activity-rates-heading h3 { margin: 0; color: var(--ink); font-size: 15px; }
+.activity-rates-heading p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.activity-rate { border-top: 1px solid var(--line); padding: 12px 14px; display: grid; gap: 7px; justify-items: start; }
+.activity-rate-name { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.activity-rate-name b { color: var(--ink); font-size: 14px; }
+.activity-rate-name small { color: var(--muted); font-size: 13px; }
+.activity-rate-value { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+.activity-rates-note { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-control); padding: 12px 14px; background: var(--surface-muted); color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 720px) {
+  /* The switch stays beside the balance; the stats take the row below. */
+  .balance-card-main:has(> .view-currency) { align-items: flex-start; }
+  .balance-card-main > .view-currency { margin: 0 0 0 auto; }
+  .balance-card-main:has(> .view-currency) > .balance-card-stats { width: 100%; }
+}
+
+.settlement-status { min-height: 60px; border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-muted); }
+.settlement-status--full { background: var(--green-soft-subtle); }
+.settlement-status > span { min-width: 0; display: grid; gap: 1px; }
+.settlement-status b { color: var(--ink); font-size: 14px; }
+.settlement-status--full b { color: var(--green); }
+.settlement-status small { color: var(--muted); font-size: 13px; }
+
+.entry-currency-fixed { padding: 0 5px; display: inline-flex; align-items: center; gap: 5px; }
+.entry-currency-fixed b { color: var(--ink); font-size: 14px; }
+.ai-identity-control-row > .select-menu-trigger--inline { height: 47px; border: 1px solid var(--field-border); padding: 0 12px; background: var(--surface-solid); }
+.ai-identity-control-row > .select-menu-trigger--inline i { font-style: normal; }

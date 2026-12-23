@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { convertTypedExpense, withOriginal } from '../../domain/exchange'
 import type { ActivityGroup, Expense, Member } from '../../domain/models'
 import {
   buildCsvExportRows,
@@ -157,6 +158,23 @@ describe('activity CSV export', () => {
     expect(csv).toContain('"Dinner, ""great""\nnight"')
     expect(csv).toContain('2026-08-20T23:30:00.000Z,2026-08-21T00:00:00.000Z')
     expect(csv.split('\r\n')[0].endsWith('expense_id')).toBe(true)
+  })
+
+  it('adds what was typed at the end when an exported row was entered in another currency', () => {
+    const trip: ActivityGroup = { ...group, currency: 'USD', rates: { base: 'USD', setAt: '2026-08-20T00:00:00.000Z', values: { JPY: 160 } } }
+    const ramen = convertTypedExpense({ id: 'ramen', groupId: 'trip', title: 'Ramen', amount: 4800, payerId: 'me', splitMethod: 'equal', shares: { me: 0, maya: 0 }, createdAt: '2026-08-20T23:30:00.000Z' }, 'JPY', 160)
+    const payment = withOriginal({ ...expenses[2], amount: 15 }, 'JPY', 2400)
+    const csvLines = (scope: Expense[], locale?: 'zh-CN') => serializeCsv(buildCsvExportRows(trip, members, scope, { type: 'activity' }), locale).slice(1).split('\r\n')
+
+    const [header, first, , taxi, , paid] = csvLines([ramen, expenses[1], payment])
+    expect(header.endsWith('expense_id,original_currency,original_amount')).toBe(true)
+    expect(first.endsWith(',30.00,Alex,Alex,15.00,30.00,15.00,,,,USD,equal,ramen,JPY,4800.00')).toBe(true)
+    expect(taxi.endsWith(',taxi,,')).toBe(true)
+    expect(paid.endsWith(',settlement,JPY,2400.00')).toBe(true)
+    expect(csvLines([ramen], 'zh-CN')[0].endsWith('支出 ID,原始币种,原始金额')).toBe(true)
+    expect(csvLines([expenses[1]])[0].endsWith('expense_id')).toBe(true)
+    // An older version of Tally changed the amount and left what was typed behind.
+    expect(csvLines([{ ...ramen, amount: 50, updatedAt: '2026-08-22T00:00:00.000Z' }])[0].endsWith('expense_id')).toBe(true)
   })
 
   it('localizes headers and human-readable values for a Chinese interface', () => {

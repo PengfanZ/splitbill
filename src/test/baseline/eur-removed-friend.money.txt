@@ -1,0 +1,7 @@
+balances
+me -28.8400
+leo -37.8300
+ana 66.6700
+suggested payments
+me -> ana 28.84
+leo -> ana 37.83

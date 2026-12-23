@@ -1,5 +1,6 @@
 import { categoryLabel, expenseCategory } from '../../domain/categories'
 import type { CurrencyCode } from '../../domain/currency'
+import { expenseOriginal } from '../../domain/exchange'
 import { expensePaidAt, getSettlementRecipientId, isSettlementPayment } from '../../domain/expenses'
 import type { ActivityGroup, Expense, ExpenseCategory, Member } from '../../domain/models'
 import { translate, type AppLocale, type TranslationKey } from '../../i18n/localization'
@@ -28,6 +29,9 @@ export type CsvExportRow = {
   currency: CurrencyCode
   splitMethod: Expense['splitMethod'] | ''
   expenseId: string
+  /** What was typed, when it was in another currency. */
+  originalCurrency?: CurrencyCode
+  originalAmount?: number
 }
 
 export type CsvExportPreview = {
@@ -73,6 +77,12 @@ const CSV_COLUMNS: ReadonlyArray<[keyof CsvExportRow, TranslationKey]> = [
   ['currency', 'csvExport.column.currency'],
   ['splitMethod', 'csvExport.column.splitMethod'],
   ['expenseId', 'csvExport.column.expenseId'],
+]
+
+/** Only in files with an entry in another currency, so files for one currency stay the same. */
+const ORIGINAL_COLUMNS: typeof CSV_COLUMNS = [
+  ['originalCurrency', 'csvExport.column.originalCurrency'],
+  ['originalAmount', 'csvExport.column.originalAmount'],
 ]
 
 const RECORD_TYPE_TRANSLATION_KEYS: Record<CsvExportRow['recordType'], TranslationKey> = {
@@ -172,10 +182,13 @@ export function buildCsvExportRows(
 ): CsvExportRow[] {
   const memberMap = new Map(members.map(member => [member.id, member]))
   const selectedMemberId = scope.type === 'member' ? scope.memberId : undefined
-  const rows = expenses.flatMap(expense => isSettlementPayment(expense)
-    ? settlementRows(expense, memberMap, group.currency ?? 'USD', selectedMemberId)
-    : expenseRows(expense, group, memberMap, group.currency ?? 'USD', selectedMemberId))
-  return rows
+  return expenses.flatMap(expense => {
+    const rows = isSettlementPayment(expense)
+      ? settlementRows(expense, memberMap, group.currency ?? 'USD', selectedMemberId)
+      : expenseRows(expense, group, memberMap, group.currency ?? 'USD', selectedMemberId)
+    const original = expenseOriginal(group, expense)
+    return original ? rows.map(row => ({ ...row, originalCurrency: original.currency, originalAmount: original.amount })) : rows
+  })
 }
 
 export function csvExportPreview(
@@ -199,7 +212,7 @@ function csvValue(value: string | number) {
 
 function localizedCsvValue(row: CsvExportRow, key: keyof CsvExportRow, locale: AppLocale) {
   if (key === 'category') return csvValue(row.category && categoryLabel(row.category, locale))
-  const value = row[key]
+  const value = row[key] ?? ''
   if (locale === 'en' || value === '') return csvValue(value)
   if (key === 'recordType') return csvValue(translate(locale, RECORD_TYPE_TRANSLATION_KEYS[row.recordType]))
   if (key === 'splitMethod' && row.splitMethod) return csvValue(translate(locale, SPLIT_METHOD_TRANSLATION_KEYS[row.splitMethod]))
@@ -208,8 +221,9 @@ function localizedCsvValue(row: CsvExportRow, key: keyof CsvExportRow, locale: A
 }
 
 export function serializeCsv(rows: CsvExportRow[], locale: AppLocale = 'en') {
-  const header = CSV_COLUMNS.map(([, label]) => translate(locale, label)).join(',')
-  const body = rows.map(row => CSV_COLUMNS.map(([key]) => localizedCsvValue(row, key, locale)).join(','))
+  const columns = rows.some(row => row.originalCurrency) ? [...CSV_COLUMNS, ...ORIGINAL_COLUMNS] : CSV_COLUMNS
+  const header = columns.map(([, label]) => translate(locale, label)).join(',')
+  const body = rows.map(row => columns.map(([key]) => localizedCsvValue(row, key, locale)).join(','))
   return `\uFEFF${[header, ...body].join('\r\n')}`
 }
 

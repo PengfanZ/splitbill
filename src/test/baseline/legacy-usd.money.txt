@@ -1,0 +1,7 @@
+balances
+me -129.3900
+maya -55.7300
+leo 185.1200
+suggested payments
+me -> leo 129.39
+maya -> leo 55.73

@@ -4,6 +4,7 @@ import {
   addLocalExpense,
   addLocalExpenses,
   addLocalFriends,
+  applyLocalExchangeRates,
   createActivityFriends,
   createLocalActivity,
   deleteLocalActivity,
@@ -35,6 +36,17 @@ const state: PersistedState = {
 }
 
 describe('local activity state operations', () => {
+  it('applies rates to one activity and leaves the others alone', () => {
+    const rates = { base: 'USD' as const, setAt: '2026-12-22T00:00:00.000Z', values: { JPY: 100 } }
+    const yen: Expense = { ...dinner, original: { currency: 'JPY', amount: 3000, savedAt: 'Today' } }
+    const elsewhere: Expense = { ...yen, id: 'rent', groupId: home.id }
+    const mixed: PersistedState = { ...state, groups: [{ ...trip, rates }, { ...home, rates }], expenses: [elsewhere, yen] }
+    const updated = applyLocalExchangeRates(mixed, trip.id, { ...rates, values: { JPY: 150 } })
+    expect(updated.groups).toEqual([{ ...trip, rates: { ...rates, values: { JPY: 150 } } }, mixed.groups[1]])
+    expect(updated.expenses[0]).toBe(elsewhere)
+    expect(updated.expenses[1]).toMatchObject({ id: 'dinner', amount: 20, shares: { me: 10, maya: 10 } })
+    expect(applyLocalExchangeRates(mixed, 'missing', rates)).toBe(mixed)
+  })
   it('rejects stale new splits atomically but retains original shares on historical edits', () => {
     const removed = removeLocalFriend(state, trip.id, maya.id)
     const newBill = { ...dinner, id: 'new' }

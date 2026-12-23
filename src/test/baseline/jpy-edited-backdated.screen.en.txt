@@ -1,0 +1,520 @@
+<main class="dashboard dashboard--view-expenses dashboard--with-actions">
+<header class="group-welcome">
+<div class="group-title">
+<div class="group-title-row">
+<h1>Kyoto</h1>
+<button type="button" aria-label="Switch activity" title="Switch activity" class="icon-button-control icon-button-control--default activity-switcher">
+<svg class="lucide lucide-chevron-down">
+</button>
+</div>
+<div class="group-meta">
+<span class="avatar-stack avatar-stack--wide" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<span class="avatar-stack avatar-stack--compact" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<p>2 people · JPY</p>
+<button type="button" class="add-person-chip" aria-label="Add friend">
+<svg class="lucide lucide-plus">
+<span class="add-person-chip-label">Add</span>
+</button>
+<button type="button" class="select-menu-trigger select-menu-trigger--field activity-identity-control" aria-label="Selected identity: Alex" aria-haspopup="listbox" aria-expanded="false" value="me">
+<span class="select-menu-leading">
+<svg class="lucide lucide-user-round-check">
+</span>
+<span class="select-menu-value">
+<b>Viewing as Alex</b>
+</span>
+<svg class="lucide lucide-chevron-down select-menu-chevron">
+</button>
+</div>
+</div>
+<div class="group-share">
+<div class="group-actions">
+<button type="button" aria-label="Activity options" title="Activity options" class="icon-button-control icon-button-control--default activity-options-button">
+<svg class="lucide lucide-ellipsis">
+</button>
+<div class="group-primary-actions">
+<button type="button" class="button button--secondary share-button">
+<svg class="lucide lucide-share2">Share</button>
+<button type="button" class="button button--primary">
+<svg class="lucide lucide-plus">Add expense</button>
+</div>
+</div>
+</div>
+</header>
+<div class="dashboard-body">
+<div class="main-column">
+<section class="balance-card" aria-label="Activity summary">
+<div class="balance-card-main">
+<div class="balance-card-balance">
+<span>Alex is owed</span>
+<strong class="positive">¥23,449.50</strong>
+</div>
+<dl class="balance-card-stats">
+<div>
+<dt>Total spent</dt>
+<dd>¥49,101.00</dd>
+</div>
+<div>
+<dt>Alex paid</dt>
+<dd>¥48,000.00</dd>
+</div>
+<div>
+<dt>Alex’s share</dt>
+<dd>¥24,550.50</dd>
+</div>
+</dl>
+</div>
+<button type="button" class="balance-card-settle">
+<span class="avatar-stack" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<span class="balance-card-settle-copy">Maya owes Alex</span>
+<span class="balance-card-settle-action positive">Settle up<svg class="lucide lucide-chevron-right">
+</span>
+</button>
+</section>
+<div class="dashboard-tabs" role="tablist" aria-label="Activity view">
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--expenses" aria-selected="true">Expenses</button>
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--balances" aria-selected="false">Balances</button>
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--categories" aria-selected="false">Categories</button>
+</div>
+<div class="dashboard-panel">
+<section class="content-section activity-section">
+<div class="section-heading">
+<h2 class="visually-hidden">Expenses</h2>
+<span class="section-meta">2 entries</span>
+</div>
+<div class="activity-list">
+<div class="expense-day">
+<h3 class="expense-day-heading">Thu, Nov 19</h3>
+<button type="button" class="activity-row expense-entry expense-entry--has-share expense-entry--editable" title="Paid Nov 19, 2026, 10:00 PM EST · Edited Nov 22, 2026, 4:15 AM EST" aria-label="Edit Ryokan" aria-describedby="id1-ryokan-details id1-ryokan-amount id1-ryokan-time">
+<span class="expense-icon">
+<svg class="lucide lucide-receipt-text">
+</span>
+<span class="row-copy">
+<b>Ryokan</b>
+<span class="expense-meta-line">
+<small id="id1-ryokan-details" class="expense-details-wide">Alex paid<i>
+</i>
+<span class="expense-split-method">Split equally · </span>2 people</small>
+<small class="expense-details-compact" aria-hidden="true">Alex paid ¥48,000.00</small>
+<span class="expense-category-label" style="--category-color: #719d86;">
+<span class="category-dot" aria-hidden="true">
+</span>Stay</span>
+</span>
+<span class="expense-time-line" id="id1-ryokan-time">
+<time datetime="2026-11-20T03:00:00.000Z">
+<span class="visually-hidden">Paid </span>10:00 PM</time>
+<small class="expense-time-note">edited Sun, Nov 22</small>
+</span>
+</span>
+<span class="expense-amount" id="id1-ryokan-amount">
+<b>¥48,000.00</b>
+<small class="expense-share expense-share--lent">Alex lent ¥24,000.00</small>
+</span>
+<span class="expense-share-compact expense-share-compact--lent" aria-hidden="true">
+<small>Alex lent</small>
+<b>¥24,000.00</b>
+</span>
+</button>
+</div>
+<div class="expense-day">
+<h3 class="expense-day-heading">Wed, Nov 18</h3>
+<button type="button" class="activity-row expense-entry expense-entry--has-share expense-entry--editable" title="Paid Nov 18, 2026, 8:30 PM EST · Created Nov 20, 2026, 11:00 PM EST" aria-label="Edit Bus pass" aria-describedby="id1-bus-details id1-bus-amount id1-bus-time">
+<span class="expense-icon">
+<svg class="lucide lucide-receipt-text">
+</span>
+<span class="row-copy">
+<b>Bus pass</b>
+<span class="expense-meta-line">
+<small id="id1-bus-details" class="expense-details-wide">Maya paid<i>
+</i>
+<span class="expense-split-method">Split equally · </span>2 people</small>
+<small class="expense-details-compact" aria-hidden="true">Maya paid ¥1,101.00</small>
+<span class="expense-category-label" style="--category-color: #d1aa55;">
+<span class="category-dot" aria-hidden="true">
+</span>Transport</span>
+</span>
+<span class="expense-time-line" id="id1-bus-time">
+<time datetime="2026-11-19T01:30:00.000Z">
+<span class="visually-hidden">Paid </span>8:30 PM</time>
+<small class="expense-time-note">added Fri, Nov 20</small>
+</span>
+</span>
+<span class="expense-amount" id="id1-bus-amount">
+<b>¥1,101.00</b>
+<small class="expense-share expense-share--owe">Alex owes ¥550.50</small>
+</span>
+<span class="expense-share-compact expense-share-compact--owe" aria-hidden="true">
+<small>Alex owes</small>
+<b>¥550.50</b>
+</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+<aside class="right-rail activity-rail">
+<section class="content-section settlements-panel">
+<div class="section-heading">
+<h2 id="id2" tabindex="-1">Who owes whom</h2>
+<span class="section-meta">Suggested settlements</span>
+</div>
+<div class="balance-list">
+<div class="balance-row settlement-row">
+<span class="settlement-avatars">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+<i>→</i>
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+</span>
+<span class="row-copy">
+<b>Maya owes Alex</b>
+<small>Suggested payment</small>
+</span>
+<span class="settlement-action">
+<strong class="settlement-amount--incoming">¥23,449.50</strong>
+<button type="button" class="button button--secondary settle-up-button">Settle up</button>
+</span>
+</div>
+</div>
+</section>
+<section class="members-panel">
+<div class="rail-heading">
+<h2>People</h2>
+<button type="button" class="button button--ghost add-friend-button">
+<svg class="lucide lucide-plus">Add friend</button>
+<span>2</span>
+</div>
+<div class="member-list">
+<div class="member-row">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="member-copy">
+<b>Alex<span class="member-identity-indicator">
+<svg class="lucide lucide-check">
+</span>
+</b>
+<span class="member-balance-bar" aria-hidden="true">
+<span class="positive-bar" style="width: 100%;">
+</span>
+</span>
+</span>
+<span class="member-balance positive">+¥23,449.50</span>
+<span class="member-action-placeholder" aria-hidden="true">
+</span>
+</div>
+<div class="member-row">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+<span class="member-copy">
+<b>Maya</b>
+<span class="member-balance-bar" aria-hidden="true">
+<span class="negative-bar" style="width: 100%;">
+</span>
+</span>
+</span>
+<span class="member-balance negative">−¥23,449.50</span>
+<button type="button" aria-label="Remove Maya from activity" title="Remove Maya from activity" class="icon-button-control icon-button-control--danger">
+<svg class="lucide lucide-trash2">
+</button>
+</div>
+</div>
+</section>
+</aside>
+</div>
+</main>
+
+<main class="dashboard dashboard--view-categories dashboard--with-actions">
+<header class="group-welcome">
+<div class="group-title">
+<div class="group-title-row">
+<h1>Kyoto</h1>
+<button type="button" aria-label="Switch activity" title="Switch activity" class="icon-button-control icon-button-control--default activity-switcher">
+<svg class="lucide lucide-chevron-down">
+</button>
+</div>
+<div class="group-meta">
+<span class="avatar-stack avatar-stack--wide" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<span class="avatar-stack avatar-stack--compact" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<p>2 people · JPY</p>
+<button type="button" class="add-person-chip" aria-label="Add friend">
+<svg class="lucide lucide-plus">
+<span class="add-person-chip-label">Add</span>
+</button>
+<button type="button" class="select-menu-trigger select-menu-trigger--field activity-identity-control" aria-label="Selected identity: Alex" aria-haspopup="listbox" aria-expanded="false" value="me">
+<span class="select-menu-leading">
+<svg class="lucide lucide-user-round-check">
+</span>
+<span class="select-menu-value">
+<b>Viewing as Alex</b>
+</span>
+<svg class="lucide lucide-chevron-down select-menu-chevron">
+</button>
+</div>
+</div>
+<div class="group-share">
+<div class="group-actions">
+<button type="button" aria-label="Activity options" title="Activity options" class="icon-button-control icon-button-control--default activity-options-button">
+<svg class="lucide lucide-ellipsis">
+</button>
+<div class="group-primary-actions">
+<button type="button" class="button button--secondary share-button">
+<svg class="lucide lucide-share2">Share</button>
+<button type="button" class="button button--primary">
+<svg class="lucide lucide-plus">Add expense</button>
+</div>
+</div>
+</div>
+</header>
+<div class="dashboard-body">
+<div class="main-column">
+<section class="balance-card" aria-label="Activity summary">
+<div class="balance-card-main">
+<div class="balance-card-balance">
+<span>Alex is owed</span>
+<strong class="positive">¥23,449.50</strong>
+</div>
+<dl class="balance-card-stats">
+<div>
+<dt>Total spent</dt>
+<dd>¥49,101.00</dd>
+</div>
+<div>
+<dt>Alex paid</dt>
+<dd>¥48,000.00</dd>
+</div>
+<div>
+<dt>Alex’s share</dt>
+<dd>¥24,550.50</dd>
+</div>
+</dl>
+</div>
+<button type="button" class="balance-card-settle">
+<span class="avatar-stack" aria-hidden="true">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+</span>
+<span class="balance-card-settle-copy">Maya owes Alex</span>
+<span class="balance-card-settle-action positive">Settle up<svg class="lucide lucide-chevron-right">
+</span>
+</button>
+</section>
+<div class="dashboard-tabs" role="tablist" aria-label="Activity view">
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--expenses" aria-selected="false">Expenses</button>
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--balances" aria-selected="false">Balances</button>
+<button type="button" role="tab" class="dashboard-tab dashboard-tab--categories" aria-selected="true">Categories</button>
+</div>
+<div class="dashboard-panel">
+<section class="content-section category-summary" aria-label="By category">
+<div class="section-heading">
+<h2>By category</h2>
+<button type="button" class="button button--secondary">
+<svg class="lucide lucide-tag">Manage categories</button>
+</div>
+<p class="category-help">Activity spending · repayments excluded</p>
+<div class="category-bars">
+<button type="button" class="category-bar" aria-pressed="false">
+<span class="category-dot" style="background-color: rgb(113, 157, 134);">
+</span>
+<span class="category-bar-name">Stay<small>1 expense</small>
+</span>
+<span class="category-bar-track">
+<span style="width: 97.75768314290951%; background-color: rgb(113, 157, 134);">
+</span>
+</span>
+<strong>¥48,000.00</strong>
+<svg class="lucide lucide-chevron-right">
+</button>
+<button type="button" class="category-bar" aria-pressed="false">
+<span class="category-dot" style="background-color: rgb(209, 170, 85);">
+</span>
+<span class="category-bar-name">Transport<small>1 expense</small>
+</span>
+<span class="category-bar-track">
+<span style="width: 2.242316857090487%; background-color: rgb(209, 170, 85);">
+</span>
+</span>
+<strong>¥1,101.00</strong>
+<svg class="lucide lucide-chevron-right">
+</button>
+</div>
+</section>
+<section class="content-section activity-section">
+<div class="section-heading">
+<h2>Expenses</h2>
+<span class="section-meta">2 entries</span>
+</div>
+<div class="activity-list">
+<div class="expense-day">
+<h3 class="expense-day-heading">Thu, Nov 19</h3>
+<button type="button" class="activity-row expense-entry expense-entry--has-share expense-entry--editable" title="Paid Nov 19, 2026, 10:00 PM EST · Edited Nov 22, 2026, 4:15 AM EST" aria-label="Edit Ryokan" aria-describedby="id1-ryokan-details id1-ryokan-amount id1-ryokan-time">
+<span class="expense-icon">
+<svg class="lucide lucide-receipt-text">
+</span>
+<span class="row-copy">
+<b>Ryokan</b>
+<span class="expense-meta-line">
+<small id="id1-ryokan-details" class="expense-details-wide">Alex paid<i>
+</i>
+<span class="expense-split-method">Split equally · </span>2 people</small>
+<small class="expense-details-compact" aria-hidden="true">Alex paid ¥48,000.00</small>
+<span class="expense-category-label" style="--category-color: #719d86;">
+<span class="category-dot" aria-hidden="true">
+</span>Stay</span>
+</span>
+<span class="expense-time-line" id="id1-ryokan-time">
+<time datetime="2026-11-20T03:00:00.000Z">
+<span class="visually-hidden">Paid </span>10:00 PM</time>
+<small class="expense-time-note">edited Sun, Nov 22</small>
+</span>
+</span>
+<span class="expense-amount" id="id1-ryokan-amount">
+<b>¥48,000.00</b>
+<small class="expense-share expense-share--lent">Alex lent ¥24,000.00</small>
+</span>
+<span class="expense-share-compact expense-share-compact--lent" aria-hidden="true">
+<small>Alex lent</small>
+<b>¥24,000.00</b>
+</span>
+</button>
+</div>
+<div class="expense-day">
+<h3 class="expense-day-heading">Wed, Nov 18</h3>
+<button type="button" class="activity-row expense-entry expense-entry--has-share expense-entry--editable" title="Paid Nov 18, 2026, 8:30 PM EST · Created Nov 20, 2026, 11:00 PM EST" aria-label="Edit Bus pass" aria-describedby="id1-bus-details id1-bus-amount id1-bus-time">
+<span class="expense-icon">
+<svg class="lucide lucide-receipt-text">
+</span>
+<span class="row-copy">
+<b>Bus pass</b>
+<span class="expense-meta-line">
+<small id="id1-bus-details" class="expense-details-wide">Maya paid<i>
+</i>
+<span class="expense-split-method">Split equally · </span>2 people</small>
+<small class="expense-details-compact" aria-hidden="true">Maya paid ¥1,101.00</small>
+<span class="expense-category-label" style="--category-color: #d1aa55;">
+<span class="category-dot" aria-hidden="true">
+</span>Transport</span>
+</span>
+<span class="expense-time-line" id="id1-bus-time">
+<time datetime="2026-11-19T01:30:00.000Z">
+<span class="visually-hidden">Paid </span>8:30 PM</time>
+<small class="expense-time-note">added Fri, Nov 20</small>
+</span>
+</span>
+<span class="expense-amount" id="id1-bus-amount">
+<b>¥1,101.00</b>
+<small class="expense-share expense-share--owe">Alex owes ¥550.50</small>
+</span>
+<span class="expense-share-compact expense-share-compact--owe" aria-hidden="true">
+<small>Alex owes</small>
+<b>¥550.50</b>
+</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+</div>
+<aside class="right-rail activity-rail">
+<section class="content-section settlements-panel">
+<div class="section-heading">
+<h2 id="id2" tabindex="-1">Who owes whom</h2>
+<span class="section-meta">Suggested settlements</span>
+</div>
+<div class="balance-list">
+<div class="balance-row settlement-row">
+<span class="settlement-avatars">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+<i>→</i>
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+</span>
+<span class="row-copy">
+<b>Maya owes Alex</b>
+<small>Suggested payment</small>
+</span>
+<span class="settlement-action">
+<strong class="settlement-amount--incoming">¥23,449.50</strong>
+<button type="button" class="button button--secondary settle-up-button">Settle up</button>
+</span>
+</div>
+</div>
+</section>
+<section class="members-panel">
+<div class="rail-heading">
+<h2>People</h2>
+<button type="button" class="button button--ghost add-friend-button">
+<svg class="lucide lucide-plus">Add friend</button>
+<span>2</span>
+</div>
+<div class="member-list">
+<div class="member-row">
+<span class="avatar avatar--sm" style="background: rgb(234, 209, 185);">A</span>
+<span class="member-copy">
+<b>Alex<span class="member-identity-indicator">
+<svg class="lucide lucide-check">
+</span>
+</b>
+<span class="member-balance-bar" aria-hidden="true">
+<span class="positive-bar" style="width: 100%;">
+</span>
+</span>
+</span>
+<span class="member-balance positive">+¥23,449.50</span>
+<span class="member-action-placeholder" aria-hidden="true">
+</span>
+</div>
+<div class="member-row">
+<span class="avatar avatar--sm" style="background: rgb(214, 232, 220);">M</span>
+<span class="member-copy">
+<b>Maya</b>
+<span class="member-balance-bar" aria-hidden="true">
+<span class="negative-bar" style="width: 100%;">
+</span>
+</span>
+</span>
+<span class="member-balance negative">−¥23,449.50</span>
+<button type="button" aria-label="Remove Maya from activity" title="Remove Maya from activity" class="icon-button-control icon-button-control--danger">
+<svg class="lucide lucide-trash2">
+</button>
+</div>
+</div>
+</section>
+</aside>
+</div>
+</main>
+
+<header class="modal-header">
+<div>
+<span>Kyoto</span>
+<h2 id="id3">Activity options</h2>
+<p id="id4">Currency and categories apply to everyone in this activity.</p>
+</div>
+<button type="button" aria-label="Close" title="Close" class="icon-button-control icon-button-control--default dialog-close">
+<svg class="lucide lucide-x">
+</button>
+</header>
+<div class="modal-body">
+<div class="activity-options">
+<div class="activity-options-field">
+<span>Activity currency</span>
+<button type="button" class="select-menu-trigger select-menu-trigger--compact activity-currency" aria-label="Activity currency, JPY" aria-haspopup="listbox" aria-expanded="false" value="JPY">
+<span class="activity-currency-icon">
+<svg class="lucide lucide-circle-dollar-sign">
+</span>
+<b>JPY · ¥</b>
+<svg class="lucide lucide-chevron-down select-menu-chevron">
+</button>
+</div>
+<button type="button" class="button button--secondary">
+<svg class="lucide lucide-tag">Manage categories</button>
+</div>
+</div>

@@ -57,14 +57,16 @@ export function saveSharedActivityCopy(current: PersistedState, activity: Shared
     ...(activity.group.inactiveMemberIds ? { inactiveMemberIds: activity.group.inactiveMemberIds
       .filter(id => id !== viewerId).map(id => getRemappedMemberId(memberIdMap, id)) } : {}),
   }
+  const remapShares = (shares: Record<string, number>) => Object.fromEntries(
+    Object.entries(shares).map(([memberId, share]) => [getRemappedMemberId(memberIdMap, memberId), share]),
+  )
   const expenses = activity.expenses.map(expense => ({
     ...expense,
     id: makeId('expense'),
     groupId,
     payerId: getRemappedMemberId(memberIdMap, expense.payerId),
-    shares: Object.fromEntries(
-      Object.entries(expense.shares).map(([memberId, share]) => [getRemappedMemberId(memberIdMap, memberId), share]),
-    ),
+    shares: remapShares(expense.shares),
+    ...(expense.original?.shares ? { original: { ...expense.original, shares: remapShares(expense.original.shares) } } : {}),
   }))
 
   return {

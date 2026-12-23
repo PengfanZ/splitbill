@@ -163,7 +163,7 @@ Members can be given by ID or by name. Names are matched case-insensitively amon
 | Tool | Behavior |
 | --- | --- |
 | `list_activities` | Linked activities: code, name, emoji, currency, member names, the caller's member, expense count. No tokens or URLs. Activities that the backend reports `not-found` are flagged as ended. |
-| `get_activity` | Members (active/removed), categories, expenses (paginated, filterable by payment date and category, latest payment first), balances and suggested settlements. Each expense has a `version` for edits and deletes. |
+| `get_activity` | Members (active/removed), categories, expenses (paginated, filterable by payment date and category, latest payment first), balances and suggested settlements. Each expense has a `version` for edits and deletes. One entered in another currency also has `original`: the currency and amount that were typed. |
 | `link_activities` | Opens Tally in the user's browser to approve linking existing Live activities (see [Credentials and identity](#credentials-and-identity)). Waits for the user, then returns the linked activity names. Never returns tokens. |
 | `get_share_link` | Returns the `#live=` URL and invite text in the requested language (`en`/`zh-CN`). This is the only tool that returns a capability. Its description tells the agent to call it only when the user asks to share. |
 
@@ -179,6 +179,12 @@ Each tool saves immediately, as one revision, and returns what it saved, in a fo
 | `create_activity` | A new Live activity: name, emoji, currency, member names. Links it locally and opens it in the default browser. |
 | `update_expense` | Only the given fields of one expense: `title`, `amount`, `payer`, `split`, `category` or `date` (when it was paid). A new amount on an equal split is split again between the same people; an exact split needs the new split too. People already on the expense stay allowed after being removed, like edits in the app. Payments can't be edited; delete them and record the right one. |
 | `delete_expense` | One expense or payment. Marked `destructiveHint`. There is no bulk delete. |
+
+### Other currencies
+
+Every amount the tools take and return is in the activity's main currency. The tools can't add an expense in another currency or change an exchange rate; people do that in the app.
+
+When an expense was entered in another currency, `original` says what was typed. An `update_expense` that leaves the amount and split alone keeps it. One that changes either drops it, because the typed amount no longer matches. Package versions published before this change leave it behind, and Tally ignores it.
 
 ### Payment time
 

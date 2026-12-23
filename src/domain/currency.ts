@@ -23,6 +23,24 @@ const SIMPLIFIED_CHINESE_CURRENCY_NAMES: Record<CurrencyCode, string> = {
   THB: '泰铢',
 }
 
+const ENGLISH_CURRENCY_NAMES: Record<CurrencyCode, string> = {
+  USD: 'US dollar',
+  EUR: 'Euro',
+  GBP: 'British pound',
+  CNY: 'Chinese yuan',
+  JPY: 'Japanese yen',
+  CAD: 'Canadian dollar',
+  AUD: 'Australian dollar',
+  HKD: 'Hong Kong dollar',
+  SGD: 'Singapore dollar',
+  KRW: 'Korean won',
+  INR: 'Indian rupee',
+  CHF: 'Swiss franc',
+  NZD: 'New Zealand dollar',
+  TWD: 'New Taiwan dollar',
+  THB: 'Thai baht',
+}
+
 export function isCurrencyCode(value: unknown): value is CurrencyCode {
   return typeof value === 'string' && SUPPORTED_CURRENCIES.some(currency => currency === value)
 }
@@ -33,6 +51,11 @@ export function defaultCurrencyForLocale(locale: string): CurrencyCode {
 
 export function currencyLabel(currency: CurrencyCode, locale: string) {
   return locale === 'zh-CN' ? SIMPLIFIED_CHINESE_CURRENCY_NAMES[currency] : currency
+}
+
+/** The full name in either language, for lists where the code alone could be hard to recognize. */
+export function currencyName(currency: CurrencyCode, locale: string) {
+  return locale === 'zh-CN' ? SIMPLIFIED_CHINESE_CURRENCY_NAMES[currency] : ENGLISH_CURRENCY_NAMES[currency]
 }
 
 export function activityCurrency(group: Pick<ActivityGroup, 'currency'>): CurrencyCode {

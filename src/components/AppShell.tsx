@@ -16,8 +16,10 @@ import {
   X,
 } from 'lucide-react'
 import { activityCurrency } from '../domain/currency'
+import { formatInView } from '../domain/exchange'
 import { money } from '../domain/expenses'
 import type { ActivityGroup, Member } from '../domain/models'
+import type { ShownBalance } from '../domain/viewAmounts'
 import { useLocalization } from '../i18n/LocalizationContext'
 import { AboutTally } from './AboutTally'
 import { Button, IconButton } from './Button'
@@ -25,17 +27,20 @@ import { ExperimentalTag } from './ExperimentalTag'
 
 const EMPTY_LIVE_ACTIVITY_CODES: Record<string, string> = {}
 const EMPTY_ACTIVITY_BALANCES: Record<string, number> = {}
+const EMPTY_SHOWN_BALANCES: Record<string, ShownBalance> = {}
 
 export function Avatar({ member, size = 'md' }: { member: Member; size?: 'sm' | 'md' | 'lg' }) {
   return <span className={`avatar avatar--${size}`} style={{ background: member.color }}>{member.initials}</span>
 }
 
-export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACTIVITY_CODES, activityBalances = EMPTY_ACTIVITY_BALANCES, open, onOpenChange, onSelect, onCreate, onJoin, onShowChangelog, onSendFeedback, onShowAgentGuide, onDelete, onReset, hasUnreadChangelog = false }: {
+export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACTIVITY_CODES, activityBalances = EMPTY_ACTIVITY_BALANCES, shownBalances = EMPTY_SHOWN_BALANCES, open, onOpenChange, onSelect, onCreate, onJoin, onShowChangelog, onSendFeedback, onShowAgentGuide, onDelete, onReset, hasUnreadChangelog = false }: {
   groups: ActivityGroup[]
   selectedId: string | null
   liveActivityCodes?: Record<string, string>
   /** The viewer's balance in each local activity that has spending. */
   activityBalances?: Record<string, number>
+  /** The same balance in the currency the viewer chose to see, for activities where they chose one. */
+  shownBalances?: Record<string, ShownBalance>
   /** Lets the page open the mobile activity list; uncontrolled when omitted. */
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -53,9 +58,11 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
   const mobileOpen = open ?? internalOpen
   const setMobileOpen = onOpenChange ?? setInternalOpen
   const { locale, t } = useLocalization()
-  const balanceDetail = (group: ActivityGroup, balance: number) => {
+  const balanceDetail = (group: ActivityGroup, mainBalance: number) => {
+    const shown = shownBalances[group.id]
+    const balance = shown?.amount ?? mainBalance
     if (balance === 0) return <small>{t('nav.settled')}</small>
-    const amount = money(balance, activityCurrency(group), locale)
+    const amount = shown ? formatInView(balance, shown.view, locale) : money(balance, activityCurrency(group), locale)
     return balance > 0
       ? <small className="nav-balance nav-balance--owed">{t('nav.youAreOwed', { amount })}</small>
       : <small className="nav-balance nav-balance--owe">{t('nav.youOwe', { amount })}</small>

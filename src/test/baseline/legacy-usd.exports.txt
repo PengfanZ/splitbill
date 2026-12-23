@@ -1,0 +1,64 @@
+# csv everyone en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,General,96.40,Maya,Alex,32.14,0.00,-32.14,,,,USD,equal,groceries
+expense,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,General,96.40,Maya,Maya,32.13,96.40,64.27,,,,USD,equal,groceries
+expense,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,General,96.40,Maya,Leo,32.13,0.00,-32.13,,,,USD,equal,groceries
+expense,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,General,360.00,Leo,Alex,120.00,0.00,-120.00,,,,USD,equal,cabin-stay
+expense,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,General,360.00,Leo,Maya,120.00,0.00,-120.00,,,,USD,equal,cabin-stay
+expense,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,General,360.00,Leo,Leo,120.00,360.00,240.00,,,,USD,equal,cabin-stay
+expense,Just now,Just now,,Gas,General,45.50,Alex,Alex,22.75,45.50,22.75,,,,USD,equal,old-gas
+expense,Just now,Just now,,Gas,General,45.50,Alex,Leo,22.75,0.00,-22.75,,,,USD,equal,old-gas
+# csv one person en
+﻿record_type,paid_at,recorded_at,last_edited_at,description,category,expense_total,paid_by,person,person_share,person_paid,balance_contribution,settlement_flow,settlement_from,settlement_to,currency,split_method,expense_id
+expense,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,General,96.40,Maya,Alex,32.14,0.00,-32.14,,,,USD,equal,groceries
+expense,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,General,360.00,Leo,Alex,120.00,0.00,-120.00,,,,USD,equal,cabin-stay
+expense,Just now,Just now,,Gas,General,45.50,Alex,Alex,22.75,45.50,22.75,,,,USD,equal,old-gas
+# summary en
+Tally summary — Cabin weekend
+Total spent: $501.90
+
+Expenses
+• Groceries — $96.40, paid by Maya (split equally)
+• Cabin — $360.00, paid by Leo (split equally)
+• Gas — $45.50, paid by Alex (split equally)
+
+Recorded settlements
+• No settlement payments recorded.
+
+Suggested payments
+• Alex pays Leo $129.39
+• Maya pays Leo $55.73
+
+Shared from Tally · https://pengfanz.github.io/splitbill/
+# csv everyone zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,通用,96.40,Maya,Alex,32.14,0.00,-32.14,,,,USD,平均分摊,groceries
+支出,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,通用,96.40,Maya,Maya,32.13,96.40,64.27,,,,USD,平均分摊,groceries
+支出,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,通用,96.40,Maya,Leo,32.13,0.00,-32.13,,,,USD,平均分摊,groceries
+支出,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,通用,360.00,Leo,Alex,120.00,0.00,-120.00,,,,USD,平均分摊,cabin-stay
+支出,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,通用,360.00,Leo,Maya,120.00,0.00,-120.00,,,,USD,平均分摊,cabin-stay
+支出,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,通用,360.00,Leo,Leo,120.00,360.00,240.00,,,,USD,平均分摊,cabin-stay
+支出,Just now,Just now,,Gas,通用,45.50,Alex,Alex,22.75,45.50,22.75,,,,USD,平均分摊,old-gas
+支出,Just now,Just now,,Gas,通用,45.50,Alex,Leo,22.75,0.00,-22.75,,,,USD,平均分摊,old-gas
+# csv one person zh-CN
+﻿记录类型,付款时间,记录时间,最后编辑时间,说明,分类,支出总额,付款人,成员,成员应承担,成员已垫付,余额影响,还款净流入,还款人,收款人,币种,分摊方式,支出 ID
+支出,2026-07-04T21:20:00.000Z,2026-07-04T21:20:00.000Z,,Groceries,通用,96.40,Maya,Alex,32.14,0.00,-32.14,,,,USD,平均分摊,groceries
+支出,2026-07-03T20:00:00.000Z,2026-07-03T20:00:00.000Z,,Cabin,通用,360.00,Leo,Alex,120.00,0.00,-120.00,,,,USD,平均分摊,cabin-stay
+支出,Just now,Just now,,Gas,通用,45.50,Alex,Alex,22.75,45.50,22.75,,,,USD,平均分摊,old-gas
+# summary zh-CN
+Tally 总结 — Cabin weekend
+总支出：$501.90
+
+支出记录
+• Groceries — $96.40，由 Maya 付款（平均分摊）
+• Cabin — $360.00，由 Leo 付款（平均分摊）
+• Gas — $45.50，由 Alex 付款（平均分摊）
+
+已记录的还款
+• 还没有还款记录。
+
+建议付款
+• Alex 向 Leo 支付 $129.39
+• Maya 向 Leo 支付 $55.73
+
+通过 Tally 分享 · https://pengfanz.github.io/splitbill/

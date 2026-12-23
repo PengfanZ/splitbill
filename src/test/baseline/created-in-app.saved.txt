@@ -1,0 +1,76 @@
+{
+  "groups": [
+    {
+      "id": "group#1",
+      "name": "Ski weekend",
+      "emoji": "✦",
+      "memberIds": [
+        "me",
+        "friend#2",
+        "friend#3"
+      ],
+      "currency": "USD"
+    }
+  ],
+  "friends": [
+    {
+      "id": "friend#2",
+      "name": "Maya",
+      "initials": "M",
+      "color": "#d6e8dc"
+    },
+    {
+      "id": "friend#3",
+      "name": "Leo",
+      "initials": "L",
+      "color": "#f6d5bd"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "settlement#4",
+      "groupId": "group#1",
+      "title": "Settlement payment",
+      "amount": 251.5,
+      "payerId": "friend#2",
+      "splitMethod": "exact",
+      "shares": {
+        "me": 251.5
+      },
+      "createdAt": "<time>",
+      "kind": "settlement"
+    },
+    {
+      "id": "expense#5",
+      "groupId": "group#1",
+      "title": "Cabin",
+      "amount": 361.5,
+      "payerId": "me",
+      "splitMethod": "exact",
+      "shares": {
+        "me": 100,
+        "friend#2": 161.5,
+        "friend#3": 100
+      },
+      "createdAt": "<time>",
+      "categoryId": "stay"
+    },
+    {
+      "id": "expense#6",
+      "groupId": "group#1",
+      "title": "Lift tickets",
+      "amount": 270,
+      "payerId": "me",
+      "splitMethod": "equal",
+      "shares": {
+        "me": 90,
+        "friend#2": 90,
+        "friend#3": 90
+      },
+      "createdAt": "<time>",
+      "updatedAt": "<time>",
+      "categoryId": "activities"
+    }
+  ],
+  "selectedGroupId": "group#1"
+}

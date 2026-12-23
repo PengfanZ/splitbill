@@ -1,5 +1,6 @@
 import { DEFAULT_CATEGORIES, GENERAL_CATEGORY } from '../../domain/categories'
 import { activityCurrency, type CurrencyCode } from '../../domain/currency'
+import { expenseOriginal, withOriginal } from '../../domain/exchange'
 import {
   calculateMemberBalance,
   calculateSettlements,
@@ -306,6 +307,15 @@ function findUnchangedExpense(activity: SharedActivity, expenseId: string, versi
   return expense
 }
 
+/** Whether an edit left the amount and everyone's share alone, so what was typed in another currency still holds. */
+function sameAmounts(before: Expense, after: Expense) {
+  const people = Object.entries(after.shares)
+  return toCents(before.amount) === toCents(after.amount)
+    && before.splitMethod === after.splitMethod
+    && people.length === Object.keys(before.shares).length
+    && people.every(([id, share]) => id in before.shares && toCents(before.shares[id]) === toCents(share))
+}
+
 export function planExpenseUpdate(activity: SharedActivity, expenseId: string, version: string, changes: ExpenseChanges, now: Date) {
   const before = findUnchangedExpense(activity, expenseId, version)
   if (isSettlementPayment(before)) {
@@ -323,7 +333,7 @@ export function planExpenseUpdate(activity: SharedActivity, expenseId: string, v
     }
     split = { method: 'equal', participants: Object.keys(before.shares) }
   }
-  const after: Expense = {
+  const edited: Expense = {
     ...before,
     title,
     amount,
@@ -333,6 +343,9 @@ export function planExpenseUpdate(activity: SharedActivity, expenseId: string, v
     ...(changes.category === undefined ? {} : { categoryId: resolveCategoryId(activity, changes.category) }),
     updatedAt: now.toISOString(),
   }
+  delete edited.original
+  const original = expenseOriginal(activity.group, before)
+  const after = original && sameAmounts(before, edited) ? withOriginal(edited, original.currency, original.amount, original.shares) : edited
   const next = { ...activity, expenses: activity.expenses.map(expense => expense.id === before.id ? after : expense) }
   ensureStorable(next, `${activity.group.name} can't store this change.`)
   return { activity: next, before, after }
@@ -345,6 +358,7 @@ export function planExpenseDeletion(activity: SharedActivity, expenseId: string,
 
 export function describeExpense(activity: SharedActivity, expense: Expense) {
   const categories = activity.group.categories ?? DEFAULT_CATEGORIES
+  const original = expenseOriginal(activity.group, expense)
   return {
     id: expense.id,
     version: expenseVersion(expense),
@@ -352,6 +366,7 @@ export function describeExpense(activity: SharedActivity, expense: Expense) {
     ...(expense.createdAt.slice(0, 10) === paidDay(expense) ? {} : { recordedOn: expense.createdAt.slice(0, 10) }),
     title: expense.title,
     amount: expense.amount,
+    ...(original ? { original: { currency: original.currency, amount: original.amount } } : {}),
     kind: expense.kind ?? 'expense',
     paidBy: memberName(activity, expense.payerId),
     split: Object.entries(expense.shares).map(([memberId, amount]) => ({ member: memberName(activity, memberId), amount })),
