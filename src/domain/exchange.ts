@@ -1,6 +1,6 @@
 import { activityCurrency, currencySymbol, formatMoney, SUPPORTED_CURRENCIES, type CurrencyCode } from './currency'
-import { byExtraCentOrder, equalSharesForSave, spendingExpenses } from './expenses'
-import type { ActivityGroup, ExchangeRates, Expense, OriginalAmount } from './models'
+import { byExtraCentOrder, calculateSettlements, equalSharesForSave, spendingExpenses } from './expenses'
+import type { ActivityGroup, ExchangeRates, Expense, Member, OriginalAmount, Settlement } from './models'
 
 /*
  * An activity counts in one main currency: every expense's `amount` and `shares` are in it. An expense entered in
@@ -148,6 +148,12 @@ export function applyExchangeRates<T extends { group: ActivityGroup; expenses: E
   }
 }
 
+/** What one person owes another once the activity uses new rates, which change every entry in those currencies. */
+export function settlementAtRates(activity: { group: ActivityGroup; expenses: Expense[] }, members: Member[], settlement: Settlement, rates: ExchangeRates) {
+  return calculateSettlements(members, applyExchangeRates(activity, rates).expenses)
+    .find(({ from, to }) => from.id === settlement.from.id && to.id === settlement.to.id)?.amount ?? 0
+}
+
 /** The whole debt in another currency, as filled in for a payment. */
 export function settlementFillAmount(suggested: number, currency: CurrencyCode, rate: number) {
   return Math.max(WHOLE_UNIT_CURRENCIES.has(currency) ? 1 : 0.01, fromMainAmount(suggested, currency, rate))
@@ -163,6 +169,11 @@ export function currencyView(group: CurrencyGroup, expenses: Expense[], chosen?:
   const main = activityCurrency(group)
   const rate = chosen && currenciesInUse(group, expenses).length > 1 ? currencyRate(group, chosen) : null
   return chosen && rate !== null ? { main, currency: chosen, rate } : { main, currency: main, rate: 1 }
+}
+
+/** An amount to put in a field: whole yen and won, cents for the rest. */
+export function amountText(amount: number, currency: CurrencyCode) {
+  return amount.toFixed(WHOLE_UNIT_CURRENCIES.has(currency) ? 0 : 2)
 }
 
 /** An amount as it was typed: whole yen and won have no decimals. */

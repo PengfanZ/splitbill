@@ -211,3 +211,39 @@ describe('changing rates in activity options', () => {
     expect(saved().expenses).toEqual([hotel])
   })
 })
+
+describe('settling up in another currency', () => {
+  it.each(['local', 'live'])('opens in the chosen currency, clears the debt and names what was paid (%s)', async kind => {
+    const user = userEvent.setup()
+    const live = kind === 'live' ? await openLive(trip, [ramen, hotel]) : null
+    if (!live) openLocal(trip, [ramen, hotel])
+    await seeAmountsIn(user, 'Japanese yen')
+    await user.click(screen.getAllByRole('button', { name: 'Settle up' })[0])
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByLabelText('Payment amount')).toHaveValue(4000)
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.getByText(/paid Maya ¥4,000\. Remaining balances were recalculated\./)).toBeVisible()
+    const activity = live ? live.update.mock.calls[0][1] : { group: saved().groups[0], expenses: saved().expenses }
+    expect(activity.expenses[0]).toMatchObject({ kind: 'settlement', amount: 25, original: { currency: 'JPY', amount: 4000 } })
+    expect(summary()).toHaveTextContent('¥0')
+    if (live) expect(isSharedActivity(activity)).toBe(true)
+  })
+
+  it.each(['local', 'live'])('saves rates that come with the first payment in another currency (%s)', async kind => {
+    const user = userEvent.setup()
+    const live = kind === 'live' ? await openLive(plain, [hotel]) : null
+    if (!live) openLocal(plain, [hotel])
+    await user.click(screen.getAllByRole('button', { name: 'Settle up' })[0])
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /^Currency, / }))
+    await user.click(screen.getByRole('option', { name: 'Japanese yen' }))
+    await within(dialog).findByText('= $50.00')
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const activity = live ? live.update.mock.calls[0][1] : { group: saved().groups[0], expenses: saved().expenses }
+    expect(activity.group.rates!.values).toEqual(latest.values)
+    expect(activity.expenses[0]).toMatchObject({ amount: 50, original: { currency: 'JPY', amount: 8087 } })
+    if (live) expect(live.update).toHaveBeenCalledOnce()
+  })
+})

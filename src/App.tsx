@@ -11,10 +11,10 @@ import { EMPTY_STATE } from './data/storage'
 import { activityCurrency, currencyLabel, type CurrencyCode } from './domain/currency'
 import type { CategoryChange } from './domain/categories'
 import { categoryMutationEvent, persistCategoryChange } from './features/categories/categoryChanges'
-import { calculateMemberBalance, isSettlementPayment, money, spendingExpenses } from './domain/expenses'
+import { calculateMemberBalance, isSettlementPayment, spendingExpenses } from './domain/expenses'
 import { CURRENT_USER } from './domain/members'
 import { activeActivityMembers, isInactiveMember, removeActivityFriend, restoreActivityFriend } from './domain/memberRemoval'
-import { applyExchangeRates, changeMainCurrency, currencyView, type CurrencyView } from './domain/exchange'
+import { applyExchangeRates, changeMainCurrency, currenciesInUse, currencyView, paidAmountLabel, type CurrencyView } from './domain/exchange'
 import type { ActivityGroup, ExchangeRates, Expense, Settlement } from './domain/models'
 import type { AiExpenseClient } from './features/aiExpense/aiExpenseApi'
 import { withAiExpenseAnalytics } from './features/aiExpense/aiExpenseAnalytics'
@@ -601,13 +601,16 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     setModal(null)
   }
 
-  const recordSettlement = async (payment: Expense, settlement: Settlement) => {
-    const message = t('feedback.settlement', { from: settlement.from.name, to: settlement.to.name, amount: money(payment.amount, activityCurrency(activeGroup!), locale) })
+  const recordSettlement = async (payment: Expense, settlement: Settlement, rates?: ExchangeRates) => {
+    const group = rates ? { ...activeGroup!, rates } : activeGroup!
+    const paid = paidAmountLabel(group, payment, currencyView(group, []), currenciesInUse(group, activeExpenses), locale)
+    const message = t('feedback.settlement', { from: settlement.from.name, to: settlement.to.name, amount: paid })
     if (liveActivity) {
+      const current = rates ? applyExchangeRates(liveActivity, rates) : liveActivity
       const saved = await live.save(
-        { ...liveActivity, expenses: [payment, ...liveActivity.expenses] },
+        { ...current, expenses: [payment, ...current.expenses] },
         message,
-        JSON.stringify(['settlement', payment.amount, payment.payerId, payment.shares]),
+        JSON.stringify(['settlement', payment.amount, payment.payerId, payment.shares, ...currencyKey(payment, rates)]),
       )
       if (saved) {
         analyticsClient?.track('settlement_recorded', 'live', locale)
@@ -615,7 +618,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
       }
       return
     }
-    setState(current => addLocalExpense(current, payment))
+    setState(current => addLocalExpense(rates ? applyLocalExchangeRates(current, payment.groupId, rates) : current, payment))
     analyticsClient?.track('settlement_recorded', 'local', locale)
     setActivityFeedback({ groupId: payment.groupId, message })
     closeSettleUpModal()
@@ -874,7 +877,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
           saving={live.saving || liveEditBlocked}
         />
       ) : null}
-      {modal === 'settlement' && activeGroup && settlingDirection ? <SettleUpModal group={activeGroup} settlement={settlingDirection} onClose={closeSettleUpModal} onSave={recordSettlement} saving={live.saving || liveEditBlocked} /> : null}
+      {modal === 'settlement' && activeGroup && settlingDirection ? <SettleUpModal group={activeGroup} settlement={settlingDirection} members={activeMembers} expenses={activeExpenses} initialCurrency={currencyView(activeGroup, activeExpenses, viewCurrency).currency} ratesClient={ratesClient} onClose={closeSettleUpModal} onSave={recordSettlement} saving={live.saving || liveEditBlocked} /> : null}
       {modal === 'live-identity' && liveActivity && liveIdentityMode ? <LiveActivityIdentityModal members={liveMembers} mode={liveIdentityMode} onClose={() => { setModal(null); setLiveIdentityMode(null) }} onSave={viewerId => saveLiveActivityCopy(liveActivity, liveIdentityMode, viewerId)} /> : null}
       {modal === 'join' ? <JoinActivityModal onClose={() => setModal(null)} onJoin={joinSharedActivity} /> : null}
       {modal === 'csv-export' && activeGroup ? <Suspense fallback={null}><CsvExportModal group={activeGroup} members={activeMembers} expenses={activeExpenses} currentMemberId={activeMemberId} onClose={() => setModal(null)} onDownloaded={handleCsvDownloaded} /></Suspense> : null}

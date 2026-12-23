@@ -52,3 +52,10 @@
   .balance-card-main > .view-currency { margin: 0 0 0 auto; }
   .balance-card-main:has(> .view-currency) > .balance-card-stats { width: 100%; }
 }
+
+.settlement-status { min-height: 60px; border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-muted); }
+.settlement-status--full { background: var(--green-soft-subtle); }
+.settlement-status > span { min-width: 0; display: grid; gap: 1px; }
+.settlement-status b { color: var(--ink); font-size: 14px; }
+.settlement-status--full b { color: var(--green); }
+.settlement-status small { color: var(--muted); font-size: 13px; }

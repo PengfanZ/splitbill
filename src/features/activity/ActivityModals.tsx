@@ -7,7 +7,7 @@ import { Button } from '../../components/Button'
 import { selectInputContents } from '../../components/inputInteractions'
 import { SelectMenu, type SelectMenuOption } from '../../components/SelectMenu'
 import { activityCurrency, currencyLabel, currencySymbol, defaultCurrencyForLocale, SUPPORTED_CURRENCIES, type CurrencyCode } from '../../domain/currency'
-import { convertTypedExpense, currenciesInUse, expenseOriginal, formatEntered, lastUsedCurrency } from '../../domain/exchange'
+import { amountText, convertTypedExpense, currenciesInUse, expenseOriginal, formatEntered, lastUsedCurrency, settlementAtRates, settlementFillAmount, settlementMainAmount, withOriginal } from '../../domain/exchange'
 import { createExactShares, createExpenseTimestamp, createSettlementPayment, equalSharesForSave, equalSplitIsUneven, expensePaidAt, money } from '../../domain/expenses'
 import { fromPaymentTimeInput, toPaymentTimeInput } from '../../domain/paymentTimeInput'
 import { makeId, mergeMemberNames } from '../../domain/members'
@@ -116,27 +116,53 @@ function PaymentTimeField({ field }: { field: ReturnType<typeof usePaymentTimeFi
   </>
 }
 
-export function SettleUpModal({ group, settlement, onClose, onSave, saving = false }: {
+export function SettleUpModal({ group, settlement, members = [], expenses = [], initialCurrency = activityCurrency(group), ratesClient = exchangeRatesClient, onClose, onSave, saving = false }: {
   group: ActivityGroup
   settlement: Settlement
+  members?: Member[]
+  expenses?: Expense[]
+  /** The currency the payment starts in. */
+  initialCurrency?: CurrencyCode
+  ratesClient?: RatesClient
   onClose: () => void
-  onSave: (payment: Expense, settlement: Settlement) => void
+  /** `rates` are the activity's new exchange rates, when this payment adds or changes any. */
+  onSave: (payment: Expense, settlement: Settlement, rates?: ExchangeRates) => void
   saving?: boolean
 }) {
-  const [amount, setAmount] = useState(settlement.amount.toFixed(2))
   const { locale, t } = useLocalization()
+  const amountId = useId()
   const currency = activityCurrency(group)
-  const numericAmount = Number(amount) || 0
-  const amountCents = Math.round(numericAmount * 100)
-  const suggestedCents = Math.round(settlement.amount * 100)
+  const entry = useEntryCurrency({ group, initial: initialCurrency, client: ratesClient })
+  const foreign = entry.currency !== currency
+  // Null fills in the whole debt, in whatever currency is chosen, until someone types an amount.
+  const [typedAmount, setTypedAmount] = useState<string | null>(null)
   const paymentTime = usePaymentTimeField(createExpenseTimestamp())
-  const amountValid = amountCents > 0 && amountCents <= suggestedCents
+
+  // A rate changed here also changes what other entries in that currency come to, and so the debt.
+  const newRates = entry.ratesToSave('')
+  const owed = newRates && expenses.some(expense => expenseOriginal(group, expense)?.currency === entry.currency)
+    ? settlementAtRates({ group, expenses }, members, settlement, newRates)
+    : settlement.amount
+  const fullAmount = entry.rate === null || !owed ? null : foreign ? settlementFillAmount(owed, entry.currency, entry.rate) : owed
+  const fullText = fullAmount === null ? undefined : foreign ? amountText(fullAmount, entry.currency) : fullAmount.toFixed(2)
+  const amount = typedAmount ?? fullText ?? ''
+  const numericAmount = Number(amount) || 0
+  const check = checkEntry(entry, numericAmount, group, expenses)
+  const paid = foreign
+    ? fullAmount === null ? null : settlementMainAmount(numericAmount, owed, entry.currency, entry.rate!)
+    : numericAmount
+  const tooMuch = fullAmount !== null && Math.round(numericAmount * 100) > Math.round(fullAmount * 100)
+  const amountValid = paid !== null && Math.round(paid * 100) > 0 && !tooMuch && check.problem === null
   const valid = amountValid && paymentTime.valid
+  const left = paid === null ? owed : Math.round((owed - paid) * 100) / 100
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (!valid) return
-    onSave(createSettlementPayment(group.id, settlement, numericAmount, makeId('settlement'), createExpenseTimestamp(), paymentTime.paidAt), settlement)
+    const createdAt = createExpenseTimestamp()
+    const payment = createSettlementPayment(group.id, { ...settlement, amount: owed }, paid, makeId('settlement'), createdAt, paymentTime.paidAt)
+    const rates = entry.ratesToSave(createdAt)
+    onSave(foreign ? withOriginal(payment, entry.currency, numericAmount) : payment, settlement, ...(rates ? [rates] : []))
   }
 
   return (
@@ -147,10 +173,19 @@ export function SettleUpModal({ group, settlement, onClose, onSave, saving = fal
           <ArrowRight size={20} />
           <span><Avatar member={settlement.to} /><b>{settlement.to.name}</b><small>{t('settlement.receives')}</small></span>
         </div>
-        <label>{t('settlement.amount')} <small>{t('settlement.suggestedAmount', { amount: money(settlement.amount, currency, locale) })}</small><span className="modal-amount"><i>{currencySymbol(currency, locale)}</i><input autoFocus aria-label={t('settlement.amount')} value={amount} onChange={event => setAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={settlement.amount.toFixed(2)} step="0.01" required /></span></label>
-        {amountValid ? null : <small className="split-error" role="alert">{t('settlement.invalid', { minimum: money(0.01, currency, locale), amount: money(settlement.amount, currency, locale) })}</small>}
+        <div className="modal-amount-field"><label htmlFor={amountId}>{t('settlement.amount')} {foreign ? null : <small>{t('settlement.suggestedAmount', { amount: money(settlement.amount, currency, locale) })}</small>}</label><span className="modal-amount"><EntryCurrencyMenu entry={entry} inUse={currenciesInUse(group, expenses)} /><input id={amountId} autoFocus aria-label={t('settlement.amount')} value={amount} onChange={event => setTypedAmount(event.target.value)} onFocus={selectInputContents} type="number" inputMode="decimal" min="0.01" max={fullText} step="0.01" required /></span></div>
+        {foreign ? <>
+          <EntryRateLine entry={entry} check={{ ...check, mainAmount: paid }} />
+          {!owed ? <small className="split-error" role="alert">{t('settlement.nothingOwed')}</small>
+            : fullAmount === null ? null
+              : tooMuch ? <small className="split-error" role="alert">{t('settlement.tooMuch', { amount: formatEntered(fullAmount, entry.currency, locale) })}</small>
+                : <div className={`settlement-status${left ? '' : ' settlement-status--full'}`}>
+                  <span role="status"><b>{left ? t('settlement.left', { amount: money(left, currency, locale) }) : t('settlement.settles')}</b><small>{t('settlement.fullAmount', { amount: money(owed, currency, locale) })}</small></span>
+                  {left ? <Button onClick={() => setTypedAmount(null)}>{t('settlement.payInFull')}</Button> : null}
+                </div>}
+        </> : amountValid ? null : <small className="split-error" role="alert">{t('settlement.invalid', { minimum: money(0.01, currency, locale), amount: money(settlement.amount, currency, locale) })}</small>}
         <PaymentTimeField field={paymentTime} />
-        <div className="split-note settlement-note"><CircleDollarSign size={18} /><span>{t('settlement.note')}</span></div>
+        {foreign ? null : <div className="split-note settlement-note"><CircleDollarSign size={18} /><span>{t('settlement.note')}</span></div>}
         <div className="modal-actions"><Button onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" type="submit" disabled={!valid || saving}>{t('settlement.record')}</Button></div>
       </form>
     </ModalShell>
