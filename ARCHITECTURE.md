@@ -5,6 +5,7 @@ Tally is local-first rather than frontend-only. Browser persistence powers priva
 ## Module boundaries
 
 - `src/App.tsx` composes the application workflows and shell without owning persistence algorithms.
+- `src/firstScreen.tsx` renders the first-time screen to HTML at build time, so search engines and slow connections get text before the app loads. Only `vite.config.ts` imports it; it is not part of the browser bundle.
 - `src/domain/` contains data models and pure member, money, settlement, and split helpers.
 - `src/data/` owns the versioned local-storage schema and defensive serialization.
 - `src/hooks/` connects focused React lifecycle behavior, such as analytics reporting, to application services.
