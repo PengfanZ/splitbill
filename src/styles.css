@@ -752,6 +752,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .about-questions summary svg { flex: none; color: var(--muted); transition: transform .16s ease; }
 .about-questions details[open] summary svg { transform: rotate(180deg); }
 .about-questions details p { padding: 0 38px 18px 4px; }
+.about-guides ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 26px; margin: 14px 0 0; padding: 0; list-style: none; }
+.about-guides a { display: inline-flex; align-items: center; min-height: 44px; border-radius: 6px; color: var(--coral-ink); font-size: 14px; font-weight: 600; text-underline-offset: 4px; }
+.about-guides a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 .group-welcome { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .group-title { min-width: 0; }

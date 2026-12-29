@@ -19,7 +19,15 @@ const QUESTIONS: ReadonlyArray<{ questionKey: TranslationKey; answerKey: Transla
   { questionKey: 'about.moneyQuestion', answerKey: 'about.moneyAnswer' },
 ]
 
-/** Says what Tally is on the first screen, which is also the only page search engines can index. */
+/** Pages the build writes from src/searchPages. The addresses are relative, so they work wherever Tally is hosted. */
+const GUIDES: ReadonlyArray<{ href: string; titleKey: TranslationKey }> = [
+  { href: 'split-trip-expenses/', titleKey: 'about.guideTrip' },
+  { href: 'split-restaurant-bill/', titleKey: 'about.guideRestaurant' },
+  { href: 'split-bills-with-roommates/', titleKey: 'about.guideRoommates' },
+  { href: 'zh/', titleKey: 'about.guideOtherLanguage' },
+]
+
+/** Says what Tally is on the first screen, which is also the page search engines index for Tally itself. */
 export function AboutTally() {
   const { t } = useLocalization()
   return (
@@ -47,6 +55,10 @@ export function AboutTally() {
           ))}
         </div>
       </section>
+      <nav className="about-guides" aria-labelledby="about-guides-title">
+        <h2 id="about-guides-title">{t('about.guidesTitle')}</h2>
+        <ul>{GUIDES.map(({ href, titleKey }) => <li key={href}><a href={href}>{t(titleKey)}</a></li>)}</ul>
+      </nav>
     </div>
   )
 }

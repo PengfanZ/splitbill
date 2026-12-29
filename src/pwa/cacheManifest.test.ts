@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createCacheName,
+  isAppNavigation,
   isTallyCache,
   resolveAppShellUrl,
   resolvePrecacheUrls,
@@ -24,6 +25,16 @@ describe('service-worker cache manifest helpers', () => {
   it('resolves root and nested app-shell URLs without requesting index.html', () => {
     expect(resolveAppShellUrl('https://example.com/sw.js')).toBe('https://example.com/')
     expect(resolveAppShellUrl('https://example.com/splitbill/sw.js')).toBe('https://example.com/splitbill/')
+  })
+
+  it('opens the app only for its own address, whatever the query or link says', () => {
+    const worker = 'https://example.com/splitbill/sw.js'
+    for (const path of ['', 'index.html', '?source=pwa', '#live=code.token']) {
+      expect(isAppNavigation(`https://example.com/splitbill/${path}`, worker)).toBe(true)
+    }
+    for (const path of ['zh/', 'split-trip-expenses/', 'split-trip-expenses/?ref=1', 'llms.txt']) {
+      expect(isAppNavigation(`https://example.com/splitbill/${path}`, worker)).toBe(false)
+    }
   })
 
   it('does not rewrite a same-named index file from another origin', () => {

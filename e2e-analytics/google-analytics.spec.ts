@@ -23,7 +23,7 @@ test('mirrors app interactions without leaking names, amounts or URL capabilitie
     await route.fulfill({ status: 204, body: '' })
   })
   await page.goto('./?private=SensitiveQuery#private=SensitiveFragment')
-  await expect(page).toHaveTitle('Tally — Group Expense Splitter')
+  await expect(page).toHaveTitle('Tally: Free Bill Splitter for Groups, No Account Needed')
   await page.getByLabel('Display name').fill('Private Person')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Create an activity' }).click()

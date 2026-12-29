@@ -1495,7 +1495,7 @@ describe('complete app workflows', { timeout: 15_000 }, () => {
     expect(screen.getByRole('heading', { name: 'Road trip' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Reset local data' }))
     await confirmDialogAction(user, 'Reset data')
-    expect(screen.getByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Join from a link' }))
     expect(screen.getByRole('dialog', { name: 'Join a shared activity' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -1778,7 +1778,7 @@ describe('complete app workflows', { timeout: 15_000 }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete Home activity' }))
     await confirmDialogAction(user, 'Delete')
-    expect(screen.getByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
     await waitFor(() => expect(parseState(localStorage.getItem(STORAGE_KEY))).toEqual(EMPTY_STATE))
   })
 
@@ -1790,7 +1790,7 @@ describe('complete app workflows', { timeout: 15_000 }, () => {
     fireEvent(window, new StorageEvent('storage', { key: STORAGE_KEY, newValue: JSON.stringify(EMPTY_STATE) }))
     await user.type(screen.getByLabelText(/Friend names/), 'Sam')
     await user.click(screen.getByRole('button', { name: 'Add friends' }))
-    expect(screen.getByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
 
     fireEvent(window, new StorageEvent('storage', { key: STORAGE_KEY, newValue: JSON.stringify(storedState()) }))
     await user.click(screen.getByRole('button', { name: 'Add expense' }))
@@ -2496,7 +2496,7 @@ describe('complete app workflows', { timeout: 15_000 }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete Trip activity' }))
     await confirmDialogAction(user, 'Delete')
-    expect(await screen.findByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
     expect(window.location.hash).toBe('')
     expect(JSON.parse(localStorage.getItem(LIVE_ACTIVITY_BOOKMARKS_KEY)!)).toEqual({})
   })
@@ -2707,7 +2707,7 @@ describe('complete app workflows', { timeout: 15_000 }, () => {
     window.history.replaceState(null, '', '/')
     fireEvent(window, new HashChangeEvent('hashchange'))
     resolveLoad({ code: credentials.code, revision: 1, snapshot, updatedAt: '2026-07-14T01:00:00.000Z' })
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Start your first activity' })).toBeVisible())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible())
 
     let rejectLoad!: (error: Error) => void
     const rejectingClient = {
@@ -2880,7 +2880,7 @@ describe('in-app feedback integration', () => {
         ['feedback_submitted', 'local', 'en'],
       ])
       expect(screen.queryByRole('dialog', { name: 'What should Tally do better?' })).not.toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+      expect(screen.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
       expect(screen.getByRole('status')).toHaveTextContent('Thanks—your feedback was sent.')
       expect(loadState()).toEqual(EMPTY_STATE)
 

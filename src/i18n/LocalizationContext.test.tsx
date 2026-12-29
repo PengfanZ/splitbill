@@ -32,7 +32,7 @@ describe('LocalizationProvider', () => {
     const setItem = vi.spyOn(localStorage, 'setItem')
     render(<LocalizationProvider initialLocale="en"><Harness /></LocalizationProvider>)
     expect(document.documentElement.lang).toBe('en')
-    expect(document.title).toBe('Tally — Group Expense Splitter')
+    expect(document.title).toBe('Tally: Free Bill Splitter for Groups, No Account Needed')
 
     await user.click(screen.getByRole('button', { name: 'Chinese' }))
     expect(screen.getByLabelText('locale')).toHaveTextContent('zh-CN')

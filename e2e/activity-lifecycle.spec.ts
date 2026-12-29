@@ -272,7 +272,7 @@ test('automatically uses Simplified Chinese in China and keeps the choice across
     await page.getByRole('button', { name: '设置' }).click()
     await page.getByRole('button', { name: '语言：简体中文' }).click()
     await page.getByRole('option', { name: 'English' }).click()
-    await expect(page).toHaveTitle('Tally — Group Expense Splitter')
+    await expect(page).toHaveTitle('Tally: Free Bill Splitter for Groups, No Account Needed')
     await page.getByRole('button', { name: 'Save settings' }).click()
     await page.reload()
     await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible()
@@ -328,7 +328,7 @@ test('is installable and reloads the local app shell while offline', async ({ br
       appleIconHref: '/splitbill/apple-touch-icon-180x180.png',
       registerScriptSrc: '/splitbill/registerSW.js',
       canonicalHref: 'https://pengfanz.github.io/splitbill/',
-      openGraphTitle: 'Tally — Free Group Expense Splitter',
+      openGraphTitle: 'Tally: Free Bill Splitter for Groups, No Account Needed',
       structuredData: expect.objectContaining({ '@type': 'WebApplication', name: 'Tally' }),
     })
 
@@ -393,7 +393,7 @@ test('is installable and reloads the local app shell while offline', async ({ br
     })
     const offlineResponse = await page.goto('./')
     expect(offlineResponse?.fromServiceWorker()).toBe(true)
-    await expect(page).toHaveTitle('Tally — Group Expense Splitter')
+    await expect(page).toHaveTitle('Tally: Free Bill Splitter for Groups, No Account Needed')
     expect(blockedRequests.every(request => (
       !request.ownedByServiceWorker && !request.url.startsWith('http://127.0.0.1:4173/splitbill/')
     ))).toBe(true)
@@ -933,7 +933,7 @@ test('persists a selective equal split and deletes its activity safely', async (
   page.on('pageerror', error => browserErrors.push(error.message))
 
   await page.goto('./')
-  await expect(page).toHaveTitle('Tally — Group Expense Splitter')
+  await expect(page).toHaveTitle('Tally: Free Bill Splitter for Groups, No Account Needed')
   await page.getByLabel('Display name').fill('Alex')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Create an activity' }).click()
@@ -998,7 +998,7 @@ test('persists a selective equal split and deletes its activity safely', async (
 
   await page.getByRole('button', { name: 'Delete Weekend activity' }).click()
   await page.getByRole('dialog', { name: 'Delete this activity?' }).getByRole('button', { name: 'Delete' }).click()
-  await expect(page.getByRole('heading', { name: 'Start your first activity' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Free bill splitter for groups' })).toBeVisible()
   await expect(page.getByText('No activities yet.')).toBeVisible()
   expect(browserErrors).toEqual([])
 })

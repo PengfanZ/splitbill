@@ -2,6 +2,22 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://pengfanz.github.io/splitbill/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-28</lastmod>
+  </url>
+  <url>
+    <loc>https://pengfanz.github.io/splitbill/split-trip-expenses/</loc>
+    <lastmod>2026-12-28</lastmod>
+  </url>
+  <url>
+    <loc>https://pengfanz.github.io/splitbill/split-restaurant-bill/</loc>
+    <lastmod>2026-12-28</lastmod>
+  </url>
+  <url>
+    <loc>https://pengfanz.github.io/splitbill/split-bills-with-roommates/</loc>
+    <lastmod>2026-12-28</lastmod>
+  </url>
+  <url>
+    <loc>https://pengfanz.github.io/splitbill/zh/</loc>
+    <lastmod>2026-12-28</lastmod>
   </url>
 </urlset>

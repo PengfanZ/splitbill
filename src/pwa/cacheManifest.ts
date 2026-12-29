@@ -6,6 +6,13 @@ export function resolveAppShellUrl(workerUrl: string): string {
   return new URL('./', workerUrl).href
 }
 
+/** Whether a page load is for the app itself, and not for a separate page such as a search page or llms.txt. */
+export function isAppNavigation(url: string, workerUrl: string): boolean {
+  const appShellUrl = resolveAppShellUrl(workerUrl)
+  const { origin, pathname } = new URL(url)
+  return [appShellUrl, `${appShellUrl}index.html`].includes(origin + pathname)
+}
+
 export function resolvePrecacheUrls(entries: PrecacheEntry[], baseUrl: string): string[] {
   const appShellUrl = resolveAppShellUrl(baseUrl)
   const indexUrl = new URL('index.html', baseUrl)
