@@ -2,6 +2,7 @@
 
 import {
   createCacheName,
+  isAppNavigation,
   isTallyCache,
   resolveAppShellUrl,
   resolvePrecacheUrls,
@@ -42,6 +43,7 @@ self.addEventListener('fetch', event => {
   if (requestUrl.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
+    if (!isAppNavigation(request.url, self.location.href)) return
     event.respondWith(caches.match(appShellUrl, { ignoreVary: true }).then(cached => cached ?? fetch(request)))
     return
   }

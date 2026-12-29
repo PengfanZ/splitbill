@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { resolveConnectSources } from './src/security/contentSecurityPolicy'
 import { insertFirstScreen } from './src/firstScreen'
 import { googleMeasurementId } from './src/googleAnalytics'
+import { SEARCH_PAGES } from './src/searchPages/content'
+import { renderSearchPage } from './src/searchPages/renderSearchPage'
 
 const appDescription = 'Split group expenses fairly for free—no account required, with optional live collaboration.'
 
@@ -25,6 +28,18 @@ const firstScreenPlugin: Plugin = {
   transformIndexHtml: insertFirstScreen,
 }
 
+/** Writes the pages for particular searches as plain HTML next to the app. */
+const searchPagesPlugin: Plugin = {
+  name: 'tally-search-pages',
+  apply: 'build',
+  generateBundle() {
+    const css = readFileSync(new URL('./src/searchPages/searchPages.css', import.meta.url), 'utf8')
+    for (const page of SEARCH_PAGES) {
+      this.emitFile({ type: 'asset', fileName: `${page.path}index.html`, source: renderSearchPage(page, css) })
+    }
+  },
+}
+
 export default defineConfig(({ mode }) => {
   const fileEnvironment = loadEnv(mode, process.cwd(), '')
   const supabaseUrl = process.env.VITE_SUPABASE_URL ?? fileEnvironment.VITE_SUPABASE_URL
@@ -35,6 +50,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       contentSecurityPolicyPlugin(supabaseUrl, mode !== 'production' || process.env.TALLY_INCLUDE_DEV_CSP === 'true', googleAnalytics),
       firstScreenPlugin,
+      searchPagesPlugin,
       react(),
       VitePWA({
         strategies: 'injectManifest',
@@ -63,7 +79,8 @@ export default defineConfig(({ mode }) => {
         },
         injectManifest: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
-          globIgnores: ['og.png'],
+          // Search pages are separate from the app, so they stay out of its offline cache.
+          globIgnores: ['og.png', '*/index.html'],
         },
       }),
     ],

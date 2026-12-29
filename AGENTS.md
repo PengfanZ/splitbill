@@ -47,8 +47,11 @@ Native PNG sharing in `src/features/sharing/shareActivity.ts` passes `{ files: [
 
 ## Google Search
 
-- Tally has one indexable URL, and Google sees it as a first-time visitor: the fresh-start screen plus the name dialog. `src/components/AboutTally.tsx` holds the copy that says what Tally is. Keep it visible and accurate; without it the page was crawled but not indexed.
+- Google sees the app at `/splitbill/` as a first-time visitor: the fresh-start screen plus the name dialog. `src/components/AboutTally.tsx` holds the copy that says what Tally is. Keep it visible and accurate; without it the page was crawled but not indexed.
 - Google often fails to fetch some or all of the app's files ("Other error" in Search Console), and then indexes the page without running the app. So the build puts the first screen into `index.html` (`src/firstScreen.tsx`, a plugin in `vite.config.ts`), and `public/theme-init.js` hides it before the first paint for returning visitors, links with a `#`, Chinese and embedded pages. A test compares it with the app's own first render: when it fails, update `renderFirstScreen` to match. To see what Google has, use URL inspection → View crawled page, and look for text inside `#root`.
+- Pages for particular searches (trips, restaurant bills, roommates, and the Chinese introduction at `zh/`) live in `src/searchPages/content.ts`. The build writes them as plain HTML with no scripts or analytics; the dev server does not serve them. Update them when a feature they describe changes. Tests recompute their worked examples with the app's own split code. Add a page only when it has something of its own to say: near-copies count as spam. A new page also needs a line in `public/sitemap.xml` and a link in `AboutTally.tsx`.
+- The service worker answers page loads only for the app's own address (`isAppNavigation`), so other pages under `/splitbill/` open for people who already use Tally.
+- The English `app.title` and the `<title>` in `index.html` must match, because Google reads the title after the app has run.
 - Crawlers read `robots.txt` only at the host root, which belongs to the separate `PengfanZ.github.io` site. The copy in `public/` has no effect on GitHub Pages, so submit the sitemap in Search Console.
 - When you change that copy, update `lastmod` in `public/sitemap.xml`. After it deploys, resubmit the sitemap and request indexing in Search Console. Repeated requests for the same URL do not speed it up.
 
