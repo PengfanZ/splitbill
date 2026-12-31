@@ -103,7 +103,16 @@
 
 @media (max-width: 920px) {
   .activity-switcher.activity-switcher { display: grid; flex-shrink: 0; }
+  /* A tab being swiped must not make the page wider. */
+  .workspace .dashboard { overflow-x: clip; }
+  /* Room for the top bar above and the fixed actions below. */
+  .dashboard-tabs { scroll-margin: 88px 0 104px; }
+  .dashboard-panel { transition: transform .2s ease, opacity .2s ease; }
+  .dashboard--from-left .dashboard-panel { animation: tab-from-left .22s ease; }
+  .dashboard--from-right .dashboard-panel { animation: tab-from-right .22s ease; }
 }
+@keyframes tab-from-left { from { transform: translateX(-40px); opacity: 0; } }
+@keyframes tab-from-right { from { transform: translateX(40px); opacity: 0; } }
 
 @media (max-width: 1120px) {
   .workspace .dashboard { padding: 30px 26px 44px; }
@@ -154,6 +163,9 @@
   .dashboard--view-balances .dashboard-panel { display: none; }
   .dashboard:not(.dashboard--view-balances) .activity-rail { display: none; }
   .dashboard--view-balances .activity-rail { border-top: 0; padding-top: 0; }
+  .activity-rail { transition: transform .2s ease, opacity .2s ease; }
+  .dashboard--from-left .activity-rail { animation: tab-from-left .22s ease; }
+  .dashboard--from-right .activity-rail { animation: tab-from-right .22s ease; }
   .workspace .dashboard--with-actions { padding-bottom: 92px; }
   .group-primary-actions { position: fixed; right: 0; bottom: 0; left: 0; z-index: 25; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
   .group-primary-actions .button { min-height: 52px; border-radius: 14px; font-size: 15px; }

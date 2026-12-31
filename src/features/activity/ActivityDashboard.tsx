@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Check,
   ChevronDown,
@@ -15,6 +15,7 @@ import {
 import { Avatar } from '../../components/AppShell'
 import { Button, IconButton } from '../../components/Button'
 import { ModalShell } from '../../components/Dialog'
+import { PAGE_SWIPE_QUERY, trackTouchDrag, type Drag, type DragDirection } from '../../components/touchDrag'
 import { activityCurrency, type CurrencyCode } from '../../domain/currency'
 import { currenciesInUse, currencyView, formatInView, paidAmountLabel, type CurrencyView } from '../../domain/exchange'
 import { compareByPaidAtDesc, expensePaidAt, getSettlementRecipientId, isSettlementPayment, money, spendingExpenses } from '../../domain/expenses'
@@ -37,6 +38,8 @@ import './dashboard.css'
 import './expenseList.css'
 
 type DashboardView = 'expenses' | 'balances' | 'categories'
+/** In the order of their tabs, which is also the order a swipe goes through them. */
+const DASHBOARD_VIEWS: DashboardView[] = ['expenses', 'balances', 'categories']
 
 /** The viewer's own label is a name only when they chose to see the activity as a named member. */
 function useViewerNaming(currentUserLabel?: string) {
@@ -371,6 +374,12 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [manageCategories, setManageCategories] = useState(false)
   const [balancesFocusRequest, setBalancesFocusRequest] = useState(0)
+  /** The side the open tab slides in from after a swipe. */
+  const [enteredFrom, setEnteredFrom] = useState<'left' | 'right' | null>(null)
+  const dashboard = useRef<HTMLElement>(null)
+  const tabList = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const rail = useRef<HTMLElement>(null)
   const balancesTab = useRef<HTMLButtonElement>(null)
   const balancesHeadingId = useId()
   const currency = activityCurrency(group)
@@ -391,16 +400,51 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
     if (balancesFocusRequest) document.getElementById(balancesHeadingId)!.focus()
   }, [balancesFocusRequest, balancesHeadingId])
 
-  const selectView = (next: DashboardView) => {
+  const selectView = (next: DashboardView, from: 'left' | 'right' | null = null) => {
     if (next === 'categories' && view !== 'categories') onCategorySummaryOpen?.()
     if (next !== 'categories') setSelectedCategory(null)
     setView(next)
+    setEnteredFrom(from)
   }
   // On wide screens balances sit beside the list and the Balances tab is hidden, so the panel is highlighted instead.
+  const balancesHaveTab = () => getComputedStyle(balancesTab.current!).display !== 'none'
   const showBalances = () => {
-    if (getComputedStyle(balancesTab.current!).display !== 'none') selectView('balances')
+    if (balancesHaveTab()) selectView('balances')
     setBalancesFocusRequest(request => request + 1)
   }
+
+  const claimSwipe = useEffectEvent((direction: DragDirection): Drag | null => {
+    if (!window.matchMedia(PAGE_SWIPE_QUERY).matches) return null
+    const tabs = balancesHaveTab() ? DASHBOARD_VIEWS : DASHBOARD_VIEWS.filter(id => id !== 'balances')
+    // Balances can stay open while a turned phone hides their tab. The expenses show then.
+    const current = Math.max(0, tabs.indexOf(view))
+    const next = tabs[current - direction]
+    if (!next) return null
+    const page = (tabs[current] === 'balances' ? rail : panel).current!
+    const travel = page.offsetWidth
+    page.style.transition = 'none'
+    return {
+      travel,
+      // Styled directly: rendering a long expense list for every finger movement would stutter.
+      onMove: distance => {
+        page.style.transform = `translateX(${direction * distance / 3}px)`
+        page.style.opacity = String(1 - distance / travel * 0.6)
+      },
+      onEnd: finished => {
+        page.style.transform = ''
+        page.style.opacity = ''
+        page.style.transition = finished ? 'none' : ''
+        if (finished) selectView(next, direction === 1 ? 'left' : 'right')
+      },
+    }
+  })
+  useEffect(() => trackTouchDrag(dashboard.current!, { axis: 'x', claim: direction => claimSwipe(direction) }), [])
+
+  // The next tab may be much shorter, which would leave someone far down a long list at its end.
+  useLayoutEffect(() => {
+    if (enteredFrom) tabList.current!.scrollIntoView({ block: 'nearest' })
+  }, [enteredFrom, view])
+
   const settleFromSummary = (viewerSettlements: Settlement[]) => {
     if (viewerSettlements.length === 1 && onSettleUp && !readOnly) onSettleUp(viewerSettlements[0])
     else showBalances()
@@ -422,7 +466,7 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
   )
 
   return (
-    <main className={`dashboard dashboard--view-${view}${showPrimaryActions ? ' dashboard--with-actions' : ''}`}>
+    <main ref={dashboard} className={`dashboard dashboard--view-${view}${showPrimaryActions ? ' dashboard--with-actions' : ''}${enteredFrom ? ` dashboard--from-${enteredFrom}` : ''}`}>
         <header className="group-welcome">
           <div className="group-title">
             <div className="group-title-row">
@@ -455,12 +499,12 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
       <div className="dashboard-body">
       <div className="main-column">
         {hasExpenses ? <ActivitySummary expenses={expenses} members={historyMembers} view={amountsView} viewSwitch={severalCurrencies && onViewCurrencyChange ? <ViewCurrencyMenu group={group} inUse={inUse} currency={amountsView.currency} onChange={onViewCurrencyChange} /> : undefined} currentMemberId={currentMemberId} currentUserLabel={currentUserLabel} onSettle={settleFromSummary} /> : null}
-        <div className="dashboard-tabs" role="tablist" aria-label={t('dashboard.viewTabs')}>
+        <div ref={tabList} className="dashboard-tabs" role="tablist" aria-label={t('dashboard.viewTabs')}>
           {tab('expenses', t('dashboard.expenses'))}
           {tab('balances', t('dashboard.balancesTab'))}
           {tab('categories', t('dashboard.categoriesTab'))}
         </div>
-        <div className="dashboard-panel">
+        <div ref={panel} className="dashboard-panel">
           {view === 'categories' ? <CategorySummary group={group} expenses={expenses} view={amountsView} selected={selectedCategory} onSelect={setSelectedCategory} onManage={canManageCategories ? () => setManageCategories(true) : undefined} /> : null}
           {hasExpenses ? (
             <ExpenseList group={group} hideTitle={view !== 'categories'} currentMemberId={currentMemberId} currentUserLabel={currentUserLabel} expenses={view === 'categories' ? expenses.filter(expense => !isSettlementPayment(expense) && (selectedCategory === null || expenseCategory(group, expense).id === selectedCategory)) : expenses} members={historyMembers} inactiveMembers={inactiveMembers} view={amountsView} inUse={inUse} query={query} readOnly={readOnly} onEditExpense={onEditExpense} onDeleteExpense={onDeleteExpense} />
@@ -474,7 +518,7 @@ export function GroupDashboard({ group, members, expenses, viewCurrency, onViewC
           )}
         </div>
       </div>
-      <aside className="right-rail activity-rail">
+      <aside ref={rail} className="right-rail activity-rail">
         <SettlementDirections key={balancesFocusRequest} highlighted={balancesFocusRequest > 0} members={historyMembers} expenses={expenses} view={amountsView} currentMemberId={currentMemberId} currentUserLabel={currentUserLabel} headingId={balancesHeadingId} onSettleUp={readOnly ? undefined : onSettleUp} />
         <MembersRail group={group} members={members} expenses={expenses} view={amountsView} currentMemberId={currentMemberId} readOnly={readOnly} onAddFriend={onAddFriend} onRemoveFriend={onRemoveFriend} onRestoreFriend={onRestoreFriend} />
       </aside>
