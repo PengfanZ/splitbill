@@ -311,3 +311,116 @@ describe('amounts typed in the currency being seen', () => {
     expect(document.querySelector('.settle-up-button')).not.toBeInTheDocument()
   })
 })
+
+describe('measuring use of other currencies', () => {
+  const analytics = () => ({ track: vi.fn() })
+  const tracked = (client: ReturnType<typeof analytics>) => client.track.mock.calls.filter(([event]) => event !== 'app_opened' && event !== 'live_activity_opened')
+  const open = async (kind: string, group: ActivityGroup, expenses: Expense[], props: Parameters<typeof App>[0]) =>
+    kind === 'live' ? openLive(group, expenses, undefined, props) : void openLocal(group, expenses, undefined, props)
+  async function saveYenRate(user: UserEvent, rate: string) {
+    await openOptions(user)
+    const field = screen.getByLabelText(/Japanese yen/)
+    await user.clear(field)
+    await user.type(field, rate)
+    await user.click(screen.getByRole('button', { name: 'Save rates' }))
+  }
+
+  it.each(['local', 'live'])('counts an expense saved in another currency, with nothing about it (%s)', async kind => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    await open(kind, plain, [hotel], { analyticsClient })
+    await addYenTaxi(user)
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(tracked(analyticsClient)).toContainEqual(['expense_added', kind, 'en'])
+    expect(tracked(analyticsClient).filter(([event]) => event === 'foreign_expense_added')).toEqual([['foreign_expense_added', kind, 'en']])
+  })
+
+  it('counts several described expenses saved together once', async () => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    const draft = (title: string) => ({ status: 'ready' as const, title, amountCents: 240000, payerId: 'me', splitMethod: 'equal' as const, participantIds: ['me', 'maya'], exactSharesCents: [] })
+    const aiExpenseClient = { parseBatch: vi.fn().mockResolvedValue({ status: 'ready_batch', drafts: [draft('Tea'), draft('Taxi')] }) } as unknown as NonNullable<Parameters<typeof App>[0]>['aiExpenseClient']
+    openLocal(trip, [ramen, hotel], undefined, { aiExpenseClient, analyticsClient })
+    await user.click(screen.getAllByRole('button', { name: 'Add expense' })[0])
+    await user.click(screen.getByRole('tab', { name: 'Describe' }))
+    await user.type(screen.getByLabelText('Expense description'), 'I paid for tea and a taxi for Maya and me')
+    await user.click(screen.getByRole('button', { name: /Create draft/ }))
+    await user.click(await screen.findByRole('button', { name: 'Save 2 expenses' }))
+    await waitFor(() => expect(saved().expenses).toHaveLength(4))
+    expect(tracked(analyticsClient).filter(([event]) => event === 'foreign_expense_added')).toHaveLength(1)
+  })
+
+  it.each(['local', 'live'])('counts a payment made in another currency (%s)', async kind => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    await open(kind, trip, [ramen, hotel], { analyticsClient })
+    await user.click(screen.getAllByRole('button', { name: 'Settle up' })[0])
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /^Currency, / }))
+    await user.click(screen.getByRole('option', { name: 'Japanese yen' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(tracked(analyticsClient)).toEqual([['settlement_recorded', kind, 'en'], ['foreign_settlement_recorded', kind, 'en']])
+  })
+
+  it('counts only the ordinary events for an expense and a payment in the main currency', async () => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    openLocal(plain, [hotel], undefined, { analyticsClient })
+    await user.click(screen.getAllByRole('button', { name: 'Add expense' })[0])
+    await user.type(screen.getByLabelText('Amount'), '12')
+    await user.type(screen.getByLabelText('Description'), 'Misc')
+    await user.click(screen.getByRole('button', { name: 'Save expense' }))
+    await waitFor(() => expect(saved().expenses).toHaveLength(2))
+    await user.click(screen.getAllByRole('button', { name: 'Settle up' })[0])
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Record payment' }))
+    await waitFor(() => expect(saved().expenses).toHaveLength(3))
+    expect(tracked(analyticsClient)).toEqual([['expense_added', 'local', 'en'], ['settlement_recorded', 'local', 'en']])
+  })
+
+  it.each(['local', 'live'])('counts rates saved in activity options (%s)', async kind => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    await open(kind, trip, [ramen, hotel], { analyticsClient })
+    await saveYenRate(user, '100')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(tracked(analyticsClient)).toEqual([['exchange_rate_changed', kind, 'en']])
+  })
+
+  it('does not count a rate changed while editing an expense', async () => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    openLocal(trip, [ramen, hotel], undefined, { analyticsClient })
+    await user.click(screen.getByRole('button', { name: 'Edit Ramen dinner' }))
+    await changeRate(user, '100')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(saved().groups[0].rates!.values.JPY).toBe(100))
+    expect(tracked(analyticsClient)).toEqual([])
+  })
+
+  it('counts nothing when a Live activity rejects the save', async () => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    const live = await openLive(trip, [ramen, hotel], undefined, { analyticsClient })
+    live.update.mockRejectedValue(new Error('offline'))
+    await saveYenRate(user, '100')
+    await waitFor(() => expect(live.update).toHaveBeenCalledOnce())
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Close/ }))
+    await addYenTaxi(user)
+    await waitFor(() => expect(live.update).toHaveBeenCalledTimes(2))
+    expect(tracked(analyticsClient).map(([event]) => event)).not.toEqual(expect.arrayContaining([expect.stringMatching(/exchange_rate|expense_added/)]))
+  })
+
+  it.each(['local', 'live'])('counts each switch of the currency to see, but not picking the same one again (%s)', async kind => {
+    const user = userEvent.setup()
+    const analyticsClient = analytics()
+    await open(kind, trip, [ramen, hotel], { analyticsClient })
+    await seeAmountsIn(user, 'US dollar')
+    expect(tracked(analyticsClient)).toEqual([])
+    await seeAmountsIn(user, 'Japanese yen')
+    await seeAmountsIn(user, 'Japanese yen')
+    expect(tracked(analyticsClient)).toEqual([['view_currency_selected', kind, 'en']])
+    await seeAmountsIn(user, 'US dollar')
+    expect(tracked(analyticsClient)).toHaveLength(2)
+  })
+})

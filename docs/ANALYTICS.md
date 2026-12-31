@@ -57,6 +57,10 @@ The browser may send only these event names:
 - `install_prompt_shown`
 - `install_prompt_dismissed`
 - `install_prompt_accepted`
+- `foreign_expense_added`
+- `foreign_settlement_recorded`
+- `exchange_rate_changed`
+- `view_currency_selected`
 
 Category tracking records only the event name, local/live surface, locale, and existing
 pseudonymous session identifier—never category names/IDs, expense data, or activity links.
@@ -130,6 +134,17 @@ After someone creates their first activity in a browser tab, Tally shows a one-t
 - `install_prompt_shown`: once per page load while the card is visible.
 - `install_prompt_dismissed`: **Not now**, **Got it**, or closing Chromium's install dialog without installing.
 - `install_prompt_accepted`: Chromium reports the install dialog was accepted. Safari offers no such signal, so Home Screen and Dock installs are not counted.
+
+### Exchange rate events
+
+These measure whether people use more than one currency in an activity. They carry only the event name, surface, locale and session hash: no currency, rate, amount or expense data. The database rejects them if they name a currency.
+
+- `foreign_expense_added`: a new expense was saved in a currency other than the activity's main one. It is sent in addition to `expense_added`, so the two together give the share of saves that use another currency. An AI batch counts once if any expense in it does. Edits do not count.
+- `foreign_settlement_recorded`: the same for a payment, in addition to `settlement_recorded`.
+- `exchange_rate_changed`: new rates were saved in **Activity options**. A rate that is set or changed while entering or editing an expense or payment does not count.
+- `view_currency_selected`: someone switched the currency they see an activity in, including back to the main one. Picking the currency already shown does not count. This is an interaction event: the choice stays on the device and changes nothing in the activity.
+
+The first three are sent only after the local state update or an accepted Live revision. `currency_selected` is separate: it records the choice of an activity's main currency.
 
 ## Google Analytics 4 (optional)
 
@@ -365,6 +380,20 @@ order by selections desc, currency;
 ```
 
 In the SQL Editor chart, use `currency` for the X-axis and `selections` for the Y-axis. This measures deliberate selector changes, not the currencies of every activity: someone who keeps the preselected default does not generate a selection event.
+
+For the 30-day share of new expenses and payments that use another currency:
+
+```sql
+select
+  count(*) filter (where event_name = 'expense_added') as expense_saves,
+  count(*) filter (where event_name = 'foreign_expense_added') as foreign_expense_saves,
+  count(*) filter (where event_name = 'settlement_recorded') as payments,
+  count(*) filter (where event_name = 'foreign_settlement_recorded') as foreign_payments
+from private.analytics_events
+where occurred_at >= current_date - 29;
+```
+
+These events exist only from the release that added them, so compare periods after it.
 
 To compare the usual hour of day rather than a chronological timeline:
 

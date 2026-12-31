@@ -52,6 +52,10 @@ export const ANALYTICS_EVENTS = [
   'install_prompt_shown',
   'install_prompt_dismissed',
   'install_prompt_accepted',
+  'foreign_expense_added',
+  'foreign_settlement_recorded',
+  'exchange_rate_changed',
+  'view_currency_selected',
 ] as const
 
 export type AnalyticsEvent = typeof ANALYTICS_EVENTS[number]
