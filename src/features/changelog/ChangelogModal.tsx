@@ -5,6 +5,9 @@ import {
   ListChecks,
   MessageSquareText,
   Mic2,
+  MoveHorizontal,
+  PanelBottomClose,
+  PanelLeftOpen,
   Radio,
   ReceiptText,
   Share2,
@@ -35,6 +38,9 @@ const CHANGELOG_ICONS: Record<ChangelogIcon, LucideIcon> = {
   csv: FileSpreadsheet,
   agent: SquareTerminal,
   currency: Coins,
+  swipe: MoveHorizontal,
+  drawer: PanelLeftOpen,
+  sheet: PanelBottomClose,
 }
 
 export function ChangelogModal({ onClose }: { onClose: () => void }) {
@@ -45,7 +51,7 @@ export function ChangelogModal({ onClose }: { onClose: () => void }) {
       eyebrow={t('changelog.eyebrow')}
       title={t('changelog.title')}
       onClose={onClose}
-      mobilePlacement="center"
+      dragToClose
     >
       <div className="changelog">
         {CHANGELOG_ENTRIES.map(entry => (

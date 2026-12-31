@@ -8,6 +8,10 @@ import {
 import { X } from 'lucide-react'
 import { useLocalization } from '../i18n/LocalizationContext'
 import { IconButton } from './Button'
+import { SHEET_DRAG_QUERY, trackTouchDrag } from './touchDrag'
+
+/** How long a sheet takes to slide off the screen. Matches the transition in styles.css. */
+const SHEET_EXIT_MS = 200
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -22,6 +26,7 @@ export function ModalShell({
   bodyClassName = '',
   children,
   description,
+  dragToClose = false,
   eyebrow,
   mobilePlacement = 'sheet',
   onClose,
@@ -31,6 +36,8 @@ export function ModalShell({
   bodyClassName?: string
   children: ReactNode
   description?: string
+  /** Lets people on phones drag the sheet down to close it. Leave it off for forms, which would lose what was typed. */
+  dragToClose?: boolean
   eyebrow?: string
   mobilePlacement?: 'sheet' | 'center'
   onClose?: () => void
@@ -41,6 +48,7 @@ export function ModalShell({
   const titleId = useId()
   const descriptionId = useId()
   const dialogRef = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLElement>(null)
   const closeRef = useRef(onClose)
   const previouslyFocusedRef = useRef(document.activeElement as HTMLElement | null)
 
@@ -94,6 +102,33 @@ export function ModalShell({
     }
   }, [])
 
+  useEffect(() => {
+    if (!dragToClose) return
+    const sheet = dialogRef.current!
+    let leaving: number | undefined
+    const stop = trackTouchDrag(headerRef.current!, {
+      axis: 'y',
+      claim: direction => {
+        const close = closeRef.current
+        if (direction === -1 || leaving || !close || !window.matchMedia(SHEET_DRAG_QUERY).matches) return null
+        sheet.style.transition = 'none'
+        return {
+          travel: sheet.offsetHeight,
+          onMove: distance => { sheet.style.transform = `translateY(${distance}px)` },
+          onEnd: finished => {
+            sheet.style.transition = ''
+            sheet.style.transform = finished ? 'translateY(calc(100% + 24px))' : ''
+            if (finished) leaving = window.setTimeout(close, SHEET_EXIT_MS)
+          },
+        }
+      },
+    })
+    return () => {
+      stop()
+      window.clearTimeout(leaving)
+    }
+  }, [dragToClose])
+
   const dismissBackdrop = (event: MouseEvent<HTMLDivElement>) => {
     if (onClose && event.currentTarget === event.target) onClose()
   }
@@ -106,14 +141,14 @@ export function ModalShell({
     >
       <section
         ref={dialogRef}
-        className={`modal modal--${size}`}
+        className={`modal modal--${size}${dragToClose ? ' modal--draggable' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
       >
-        <header className="modal-header">
+        <header ref={headerRef} className="modal-header">
           <div>
             {eyebrow ? <span>{eyebrow}</span> : null}
             <h2 id={titleId}>{title}</h2>

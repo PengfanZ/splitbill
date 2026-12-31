@@ -1032,6 +1032,10 @@ html[data-theme='dark'] .fresh-illustration i:nth-of-type(3) { background: #9f82
   .modal { max-height: calc(100dvh - 24px); padding: 20px; }
   .modal-header { margin-bottom: 18px; }
   .modal-header h2 { font-size: 25px; line-height: 1.08; }
+  /* The header reaches the sheet's edges so that all of its top can be dragged. */
+  .modal--draggable { transition: transform .2s ease; }
+  .modal--draggable .modal-header { position: relative; margin: -20px -20px 0; padding: 26px 20px 18px; }
+  .modal--draggable .modal-header::before { content: ''; position: absolute; top: 9px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--control-border); }
   .modal form { gap: 14px; }
   .ai-expense-composer { gap: 14px; }
   .modal input { height: 44px; }

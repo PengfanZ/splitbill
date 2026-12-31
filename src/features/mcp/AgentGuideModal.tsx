@@ -81,6 +81,7 @@ export function AgentGuideModal({ target, onClose, onSendFeedback, onCopied, cop
       title={target.kind === 'activity' ? t('agentGuide.activityTitle', { name: target.name }) : t('agentGuide.generalTitle')}
       description={t('agentGuide.description')}
       onClose={onClose}
+      dragToClose
       bodyClassName="agent-guide"
     >
       <p className="agent-guide-phone-note">{t('agentGuide.phoneNote')}</p>

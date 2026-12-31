@@ -82,6 +82,7 @@ export function CsvExportModal({
       title={t('csvExport.title')}
       description={t('csvExport.description')}
       onClose={onClose}
+      dragToClose
       size="wide"
       bodyClassName="csv-export-body"
     >
