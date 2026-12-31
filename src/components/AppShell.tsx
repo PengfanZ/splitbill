@@ -1,5 +1,5 @@
 import { activeMemberCount } from '../domain/memberRemoval'
-import { useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import {
   ChevronRight,
   Github,
@@ -24,6 +24,7 @@ import { useLocalization } from '../i18n/LocalizationContext'
 import { AboutTally } from './AboutTally'
 import { Button, IconButton } from './Button'
 import { ExperimentalTag } from './ExperimentalTag'
+import { PAGE_SWIPE_QUERY, trackTouchDrag, type Drag, type DragDirection } from './touchDrag'
 
 const EMPTY_LIVE_ACTIVITY_CODES: Record<string, string> = {}
 const EMPTY_ACTIVITY_BALANCES: Record<string, number> = {}
@@ -57,6 +58,23 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
   const [internalOpen, setInternalOpen] = useState(false)
   const mobileOpen = open ?? internalOpen
   const setMobileOpen = onOpenChange ?? setInternalOpen
+  const drawer = useRef<HTMLElement>(null)
+  /** How much of the list a finger has pulled on screen, from 0 to 1. */
+  const [pulled, setPulled] = useState<number | null>(null)
+  const claimSwipe = useEffectEvent((direction: DragDirection): Drag | null => {
+    const opening = direction === 1
+    if (opening === mobileOpen || !window.matchMedia(PAGE_SWIPE_QUERY).matches) return null
+    const travel = drawer.current!.offsetWidth
+    return {
+      travel,
+      onMove: distance => setPulled(opening ? distance / travel : 1 - distance / travel),
+      onEnd: finished => {
+        setPulled(null)
+        if (finished) setMobileOpen(opening)
+      },
+    }
+  })
+  useEffect(() => trackTouchDrag(document, { axis: 'x', claim: direction => claimSwipe(direction) }), [])
   const { locale, t } = useLocalization()
   const balanceDetail = (group: ActivityGroup, mainBalance: number) => {
     const shown = shownBalances[group.id]
@@ -71,7 +89,11 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
   return (
     <>
       <IconButton className="mobile-menu" label={t('nav.open')} onClick={() => setMobileOpen(true)}><Menu /></IconButton>
-      <aside className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}>
+      <aside
+        ref={drawer}
+        className={`sidebar ${mobileOpen ? 'sidebar--open' : ''}`}
+        style={pulled === null ? undefined : { transform: `translateX(${(pulled - 1) * 100}%)`, transition: 'none' }}
+      >
         <div className="sidebar-top">
           <div className="brand">Tally<span>.</span></div>
           <IconButton className="sidebar-close" label={t('nav.close')} onClick={() => setMobileOpen(false)}><X /></IconButton>
@@ -111,7 +133,14 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
           {groups.length ? <button className="reset-button" onClick={onReset}>{t('nav.resetData')}</button> : null}
         </div>
       </aside>
-      {mobileOpen ? <button className="backdrop" aria-label={t('nav.close')} onClick={() => setMobileOpen(false)} /> : null}
+      {mobileOpen || pulled !== null ? (
+        <button
+          className="backdrop"
+          aria-label={t('nav.close')}
+          style={pulled === null ? undefined : { opacity: pulled, transition: 'none' }}
+          onClick={() => setMobileOpen(false)}
+        />
+      ) : null}
     </>
   )
 }

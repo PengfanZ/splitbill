@@ -963,7 +963,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .confirm-dialog .modal-actions { width: 100%; }
 
 .mobile-menu { position: fixed; left: 13px; top: 11px; z-index: 21; background: transparent; place-items: center; }
-.backdrop { position: fixed; inset: 0; z-index: 29; background: var(--backdrop); border: 0; }
+.backdrop { position: fixed; inset: 0; z-index: 29; background: var(--backdrop); border: 0; transition: opacity .25s ease; }
 html[data-theme='dark'] .group-icon.green { background: #20362a; color: #7cd0a5; }
 html[data-theme='dark'] .group-icon.blue { background: #20323a; color: #86bbcc; }
 html[data-theme='dark'] .group-icon.yellow { background: #3b311f; color: #e5c46f; }
