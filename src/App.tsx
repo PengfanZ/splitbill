@@ -116,6 +116,11 @@ const currencyKey = (expense: Expense, rates?: ExchangeRates) => [
   ...(rates ? [rates.values] : []),
 ]
 
+const FOREIGN_ENTRY_EVENTS = {
+  expense_added: 'foreign_expense_added',
+  settlement_recorded: 'foreign_settlement_recorded',
+} as const
+
 const EXPENSE_INPUT_TAB_EVENTS: Record<ExpenseInputTab, AnalyticsEvent> = {
   manual: 'expense_input_manual_selected',
   'ai-text': 'expense_input_ai_text_selected',
@@ -301,8 +306,13 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
 
   const viewCurrency = activeIdentityScope ? viewCurrencies[activeIdentityScope] : undefined
   const changeViewCurrency = activeGroup && activeIdentityScope
-    ? (currency: CurrencyCode) => setViewCurrencies(current =>
-      setViewCurrency(current, activeIdentityScope, currency === activityCurrency(activeGroup) ? null : currency))
+    ? (currency: CurrencyCode) => {
+      setViewCurrencies(current =>
+        setViewCurrency(current, activeIdentityScope, currency === activityCurrency(activeGroup) ? null : currency))
+      // The menu also reports picking the currency already shown.
+      const shown = currencyView(activeGroup, activeExpenses, viewCurrency).currency
+      if (currency !== shown) analyticsClient?.track('view_currency_selected', analyticsSurface, locale)
+    }
     : undefined
 
   useAppAnalytics(analyticsClient, analyticsSurface, locale, liveSession?.record.code ?? null)
@@ -423,9 +433,14 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
 
   const changeExchangeRates = async (rates: ExchangeRates) => {
     const message = t('feedback.ratesUpdated')
-    if (liveActivity) return live.save(applyExchangeRates(liveActivity, rates), message, JSON.stringify(['change-rates', rates.values]))
+    if (liveActivity) {
+      const saved = await live.save(applyExchangeRates(liveActivity, rates), message, JSON.stringify(['change-rates', rates.values]))
+      if (saved) analyticsClient?.track('exchange_rate_changed', 'live', locale)
+      return saved
+    }
     const groupId = selectedGroup!.id
     setState(current => applyLocalExchangeRates(current, groupId, rates))
+    analyticsClient?.track('exchange_rate_changed', 'local', locale)
     setActivityFeedback({ groupId, message })
     return true
   }
@@ -512,6 +527,12 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
     setFriendRemoval({ scope: activeIdentityScope, memberId: member.id })
   }
 
+  /** Counts one save, and its use of another currency. Only an entry typed in another currency has an original. */
+  const trackEntrySave = (event: 'expense_added' | 'settlement_recorded', entries: Expense[], surface: AnalyticsSurface) => {
+    analyticsClient?.track(event, surface, locale)
+    if (entries.some(entry => entry.original)) analyticsClient?.track(FOREIGN_ENTRY_EVENTS[event], surface, locale)
+  }
+
   const addExpense = async (expense: Expense, categorySuggestion?: CategorySuggestionOutcome, rates?: ExchangeRates) => {
     const trackCategorySuggestion = (surface: AnalyticsSurface) => {
       if (categorySuggestion) analyticsClient?.track(`category_suggestion_${categorySuggestion}`, surface, locale)
@@ -524,14 +545,14 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         JSON.stringify(['add-expense', expense.title, expense.amount, expense.payerId, expense.splitMethod, expense.shares, ...currencyKey(expense, rates)]),
       )
       if (saved) {
-        analyticsClient?.track('expense_added', 'live', locale)
+        trackEntrySave('expense_added', [expense], 'live')
         trackCategorySuggestion('live')
         closeExpenseModal()
       }
       return
     }
     setState(current => addLocalExpense(rates ? applyLocalExchangeRates(current, expense.groupId, rates) : current, expense))
-    analyticsClient?.track('expense_added', 'local', locale)
+    trackEntrySave('expense_added', [expense], 'local')
     trackCategorySuggestion('local')
     setEditingExpense(null)
     setModal(null)
@@ -548,13 +569,13 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         JSON.stringify(['add-expenses', expenses.map(item => [item.title, item.amount, item.payerId, item.splitMethod, item.shares, ...currencyKey(item)]), ...(rates ? [rates.values] : [])]),
       )
       if (saved) {
-        analyticsClient?.track('expense_added', 'live', locale)
+        trackEntrySave('expense_added', expenses, 'live')
         closeExpenseModal()
       }
       return
     }
     setState(current => addLocalExpenses(rates ? applyLocalExchangeRates(current, expenses[0].groupId, rates) : current, expenses))
-    analyticsClient?.track('expense_added', 'local', locale)
+    trackEntrySave('expense_added', expenses, 'local')
     setActivityFeedback({ groupId: expenses[0].groupId, message: t('feedback.addedExpenses', { count: expenses.length }) })
     closeExpenseModal()
   }
@@ -612,13 +633,13 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
         JSON.stringify(['settlement', payment.amount, payment.payerId, payment.shares, ...currencyKey(payment, rates)]),
       )
       if (saved) {
-        analyticsClient?.track('settlement_recorded', 'live', locale)
+        trackEntrySave('settlement_recorded', [payment], 'live')
         closeSettleUpModal()
       }
       return
     }
     setState(current => addLocalExpense(rates ? applyLocalExchangeRates(current, payment.groupId, rates) : current, payment))
-    analyticsClient?.track('settlement_recorded', 'local', locale)
+    trackEntrySave('settlement_recorded', [payment], 'local')
     setActivityFeedback({ groupId: payment.groupId, message })
     closeSettleUpModal()
   }
