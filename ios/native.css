@@ -1,0 +1,24 @@
+@font-face {
+  font-family: 'DM Sans';
+  font-weight: 100 1000;
+  font-display: swap;
+  src: url('@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Serif Display';
+  font-weight: 400;
+  font-display: swap;
+  src: url('@fontsource/dm-serif-display/files/dm-serif-display-latin-400-normal.woff2') format('woff2');
+}
+
+[data-platform='ios'] .modal-backdrop {
+  overscroll-behavior: none;
+}
+
+/* Leave room above the sticky Save button when focusing a field. */
+@media (max-width: 720px) {
+  [data-platform='ios'] .modal-body {
+    scroll-padding-bottom: 72px;
+  }
+}

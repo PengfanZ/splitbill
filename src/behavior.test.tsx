@@ -40,6 +40,27 @@ beforeEach(() => {
 })
 
 describe('happy paths', () => {
+  it('keeps local activities usable without offering web services in the iOS preview', async () => {
+    document.documentElement.dataset.platform = 'ios'
+    try {
+      const user = userEvent.setup()
+      const first = render(<App />)
+      expect(screen.getByRole('button', { name: 'Create an activity' })).toBeVisible()
+      expect(screen.queryByText('Join from a link')).toBeNull()
+      expect(screen.queryByText('Join activity')).toBeNull()
+      expect(screen.queryByText('Send feedback')).toBeNull()
+      first.unmount()
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedTrip))
+      render(<App />)
+      await user.click(screen.getByRole('button', { name: 'Share' }))
+      expect(screen.queryByText('Start live activity')).toBeNull()
+      expect(screen.getByText('Export share image')).toBeVisible()
+    } finally {
+      delete document.documentElement.dataset.platform
+    }
+  })
+
   it('shows a realistic three-person trip and recalculates correctly after deleting one expense', async () => {
     const user = userEvent.setup()
     localStorage.setItem(STORAGE_KEY, JSON.stringify(persistedTrip))

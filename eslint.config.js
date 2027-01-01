@@ -9,6 +9,8 @@ export default defineConfig(
     ignores: [
       'coverage/**',
       'dist/**',
+      'dist-ios/**',
+      'ios/App/App/public/**',
       'packages/*/dist/**',
       'node_modules/**',
     ],

@@ -7,6 +7,15 @@ beforeEach(() => {
 })
 
 describe('PWA display mode', () => {
+  it('treats the bundled iOS app as installed without Safari display flags', () => {
+    document.documentElement.dataset.platform = 'ios'
+    try {
+      expect(isStandalonePwa()).toBe(true)
+    } finally {
+      delete document.documentElement.dataset.platform
+    }
+  })
+
   it('recognizes standards-based and iOS standalone modes', () => {
     expect(isStandalonePwa()).toBe(false)
     vi.mocked(window.matchMedia).mockReturnValue({ matches: true } as MediaQueryList)

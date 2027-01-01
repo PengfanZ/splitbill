@@ -1,0 +1,71 @@
+name: iOS simulator
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'src/**'
+      - 'e2e-ios/**'
+      - 'public/theme-init.js'
+      - 'capacitor.config.ts'
+      - 'vite.ios.config.ts'
+      - 'playwright.ios.config.ts'
+      - 'package*.json'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - name: Sync the iOS bundle and exercise a local split in WebKit
+        run: |
+          npm run test:ios
+          git diff --exit-code -- ios/App/CapApp-SPM/Package.swift
+      - name: Build for an available iPhone simulator
+        run: |
+          xcodebuild -version
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
+              | select(.name | startswith("iPhone"))] | last.udid')
+          echo "DEVICE_ID=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+      - name: Launch Tally and verify onboarding appears
+        run: |
+          app="$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl install "$DEVICE_ID" "$app"
+          xcrun swiftc ios/check-launch.swift -o "$RUNNER_TEMP/check-launch"
+          xcrun simctl launch "$DEVICE_ID" io.github.pengfanz.tally -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/launch.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/launch.png"; then exit 0; fi
+          done
+          exit 1
+      - name: Save the simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: iphone-launch
+          path: ${{ runner.temp }}/launch.png
+          retention-days: 7
