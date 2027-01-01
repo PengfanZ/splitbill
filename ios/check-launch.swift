@@ -7,6 +7,15 @@ let request = VNRecognizeTextRequest()
 request.recognitionLanguages = ["en-US"]
 try VNImageRequestHandler(url: screenshot, options: [:]).perform([request])
 let labels = request.results?.compactMap { $0.topCandidates(1).first?.string.lowercased() } ?? []
+if CommandLine.arguments.last == "sharing" {
+    guard labels.contains(where: { $0.contains("copy") || $0.contains("save image") || $0.contains("save to files") }),
+          labels.contains(where: { $0.contains("airdrop") || $0.contains("messages") || $0.contains("mail") || $0.contains("png") }) else {
+        print("Waiting for the native share sheet")
+        exit(1)
+    }
+    print("Opened the iOS share sheet for the summary image")
+    exit(0)
+}
 if CommandLine.arguments.last == "restored" {
     guard labels.contains(where: { $0.contains("weekend") }),
           labels.contains(where: { $0.contains("dinner") }) else {

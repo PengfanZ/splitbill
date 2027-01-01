@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { liveConfig } from './ios/liveConfig'
 
-// A self-contained local build. Never inherit a web preview's backend or analytics.
+const live = liveConfig(process.env)
 export default defineConfig({
   root: 'ios',
   publicDir: false,
   envDir: false,
-  envPrefix: 'TALLY_IOS_',
+  envPrefix: [],
+  define: { __IOS_LIVE__: JSON.stringify(live) },
   build: {
     outDir: '../dist-ios',
     emptyOutDir: true,
@@ -17,6 +19,9 @@ export default defineConfig({
     react(),
     {
       name: 'tally-ios-resources',
+      transformIndexHtml(html) {
+        return live ? html.replace("connect-src 'self'", "connect-src 'self' " + live.supabaseUrl) : html
+      },
       generateBundle() {
         for (const [fileName, path] of Object.entries({
           'theme-init.js': 'public/theme-init.js',

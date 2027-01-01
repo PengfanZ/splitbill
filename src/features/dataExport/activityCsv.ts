@@ -1,3 +1,4 @@
+import { deviceShare } from '../sharing/deviceShare'
 import { categoryLabel, expenseCategory } from '../../domain/categories'
 import type { CurrencyCode } from '../../domain/currency'
 import { expenseOriginal } from '../../domain/exchange'
@@ -244,6 +245,7 @@ export function canNativeShareCsv(
   navigatorTarget: CsvShareNavigator = navigator,
   standalone = isStandalonePwa(),
 ) {
+  if (deviceShare) return true
   if (!standalone || typeof navigatorTarget.share !== 'function' || typeof navigatorTarget.canShare !== 'function') return false
   try {
     return navigatorTarget.canShare({ files: [csvFile('', 'tally-export.csv')] })
@@ -272,6 +274,7 @@ export async function deliverCsv(
   filename: string,
   options: CsvDeliveryOptions = {},
 ): Promise<CsvDeliveryResult> {
+  if (deviceShare) return deviceShare.file(csvFile(csv, filename))
   const navigatorTarget = options.navigatorTarget ?? navigator
   const standalone = options.standalone ?? isStandalonePwa()
 

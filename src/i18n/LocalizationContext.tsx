@@ -13,18 +13,24 @@ import {
 
 const iosCopy: Record<AppLocale, Partial<Record<TranslationKey, string>>> = {
   en: {
+    'join.eyebrow': 'Live invite',
+    'join.continueTitle': 'Paste your invitation',
+    'join.continueText': 'Copy the whole link from Safari or a message. Anyone with the link can edit the activity.',
     'identity.storedLocally': 'Stored only in this app',
     'identity.explanation': 'This name identifies you in your activities.',
     'activityIdentity.description': 'Choose which member represents you in this app.',
     'activityIdentity.localOnly': 'Only in this app',
-    'fresh.description': 'Create a group for a trip, home, dinner, or anything you share. Activities in this preview stay on this device.',
+    'fresh.description': 'Create a group for a trip, home, dinner, or anything you share. Activities stay on this device until you share them.',
   },
   'zh-CN': {
+    'join.eyebrow': '实时邀请',
+    'join.continueTitle': '粘贴邀请链接',
+    'join.continueText': '从 Safari 或消息中复制完整链接。任何获得链接的人都可以编辑活动。',
     'identity.storedLocally': '仅保存在此应用中',
     'identity.explanation': '这个名字代表活动中的“你”。',
     'activityIdentity.description': '选择在此应用中代表你的活动成员。',
     'activityIdentity.localOnly': '仅在此应用中',
-    'fresh.description': '为旅行、合租、聚餐或其他共同开销创建活动。此预览版的活动仅保存在本机。',
+    'fresh.description': '为旅行、合租、聚餐或其他共同开销创建活动。分享前，活动仅保存在本机。',
   },
 }
 

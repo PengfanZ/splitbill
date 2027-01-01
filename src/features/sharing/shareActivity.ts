@@ -1,3 +1,4 @@
+import { deviceShare } from './deviceShare'
 import { calculateSettlements, getSettlementRecipientId, isSettlementPayment, money, spendingExpenses } from '../../domain/expenses'
 import { activityCurrency } from '../../domain/currency'
 import type { ActivityGroup, Expense, Member } from '../../domain/models'
@@ -266,6 +267,10 @@ export async function shareActivitySummary(
   const filename = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'tally-summary'}.png`
   if (image) {
     const file = new File([image], filename, { type: 'image/png' })
+    if (deviceShare) {
+      onNativeShareStart?.()
+      return deviceShare.file(file)
+    }
     const fileShareData = { files: [file] }
     if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
       try {

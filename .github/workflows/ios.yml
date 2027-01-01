@@ -76,6 +76,23 @@ jobs:
             if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/restored.png" restored; then exit 0; fi
           done
           exit 1
+      - name: Open the native share sheet for the restored trip
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          cp ios/simulator-share.js ios/App/App/public/
+          sed -i '' 's|</body>|<script src="/simulator-share.js"></script></body>|' ios/App/App/public/index.html
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/sharing.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/sharing.png" sharing; then exit 0; fi
+          done
+          exit 1
       - name: Save the simulator screenshots
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -84,4 +101,5 @@ jobs:
           path: |
             ${{ runner.temp }}/launch.png
             ${{ runner.temp }}/restored.png
+            ${{ runner.temp }}/sharing.png
           retention-days: 7

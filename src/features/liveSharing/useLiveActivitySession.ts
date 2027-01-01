@@ -4,6 +4,7 @@ import type { PersistedState } from '../../domain/models'
 import { translate, type Translate } from '../../i18n/localization'
 import { getSharedActivitySender, type SharedActivity } from '../sharing/sharedActivity'
 import { LiveActivityApiError, type LiveActivityRecord } from './liveActivityApi'
+import { iosLive, liveInviteUrl } from './iosLive'
 import { createConfiguredLiveActivityClient, type LiveActivityClient } from './liveActivityConfig'
 import {
   LIVE_ACTIVITY_POLL_INTERVAL_MS,
@@ -68,7 +69,7 @@ export function useLiveActivitySession({
   const queryClient = useQueryClient()
   const [bookmarks, setBookmarks] = useLiveActivityBookmarks()
   const [mirrors, setMirrors] = useLiveActivityMirrors()
-  const [client] = useState(() => liveActivityClient === undefined ? createConfiguredLiveActivityClient() : liveActivityClient)
+  const [client] = useState(() => liveActivityClient === undefined ? iosLive?.client ?? createConfiguredLiveActivityClient() : liveActivityClient)
   // The #agents guide link is not a Live link, so the last Live activity still reopens under it.
   const noLiveFragment = !window.location.hash || isAgentGuideHash(window.location.hash)
   const bookmarkedCredentialsAtLoad = noLiveFragment && initialSelectedGroupId ? bookmarks[initialSelectedGroupId] ?? null : null
@@ -306,7 +307,7 @@ export function useLiveActivitySession({
       setConnectionBlocked(false)
       setLiveEnded(false)
       setNotice(t('live.ready', { code: created.code }))
-      return { ok: true, code: created.code, url }
+      return { ok: true, code: created.code, url: liveInviteUrl(nextCredentials) }
     } catch (error) {
       return { ok: false, message: liveActivityErrorMessage(error, t) }
     }

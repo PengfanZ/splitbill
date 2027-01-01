@@ -21,6 +21,7 @@ import { money } from '../domain/expenses'
 import type { ActivityGroup, Member } from '../domain/models'
 import type { ShownBalance } from '../domain/viewAmounts'
 import { useLocalization } from '../i18n/LocalizationContext'
+import { canOfferLive } from '../features/liveSharing/iosLive'
 import { isIosApp } from '../pwa/displayMode'
 import { AboutTally } from './AboutTally'
 import { Button, IconButton } from './Button'
@@ -101,7 +102,7 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
         </div>
         <div className="sidebar-actions">
           <Button variant="primary" className="add-button" onClick={() => { onCreate(); setMobileOpen(false) }}><Plus size={20} />{t('nav.newActivity')}</Button>
-          {!isIosApp() && <Button className="join-button" onClick={() => { onJoin(); setMobileOpen(false) }}><Link2 size={17} />{t('nav.joinActivity')}</Button>}
+          {canOfferLive() && <Button className="join-button" onClick={() => { onJoin(); setMobileOpen(false) }}><Link2 size={17} />{t('nav.joinActivity')}</Button>}
         </div>
         <div className="group-section">
           <p className="section-label">{t('nav.yourActivities')}</p>
@@ -179,7 +180,7 @@ export function FreshStart({ onCreate, onJoin }: { onCreate: () => void; onJoin:
         <p>{t('fresh.description')}</p>
         <div className="fresh-actions">
           <Button variant="primary" className="fresh-button" onClick={onCreate}><Plus size={18} />{t('fresh.create')}</Button>
-          {!isIosApp() && <Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button>}
+          {canOfferLive() && <Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button>}
         </div>
         <div className="fresh-steps"><span><b>1</b>{t('fresh.stepName')}</span><span><b>2</b>{t('fresh.stepFriends')}</span><span><b>3</b>{t('fresh.stepSplit')}</span></div>
       </div>

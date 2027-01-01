@@ -1,24 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-
-async function simulateFile(page: Page) {
-  const file = { contents: null as string | null, locked: false, full: false }
-  await page.exposeFunction('nativeStorage', (plugin: string, method: string, options?: { snapshot: string }) => {
-    if (plugin !== 'TallyStorage' || file.locked) throw new Error('Unavailable')
-    if (method === 'read') return { snapshot: file.contents }
-    if (method !== 'write' || file.full || !options) throw new Error('Write failed')
-    file.contents = options.snapshot
-  })
-  await page.addInitScript(() => {
-    Object.assign(window, {
-      CapacitorCustomPlatform: { name: 'ios' },
-      Capacitor: {
-        PluginHeaders: [{ name: 'TallyStorage', methods: ['read', 'write'].map(name => ({ name, rtype: 'promise' })) }],
-        nativePromise: Reflect.get(window, 'nativeStorage'),
-      },
-    })
-  })
-  return file
-}
+import { expect, test } from '@playwright/test'
+import { simulateFile } from './bridge'
 
 test('keeps a saved expense after clearing WebKit and restarting', async ({ page }) => {
   const file = await simulateFile(page)

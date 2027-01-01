@@ -60,7 +60,8 @@ import { AgentLinkGate } from './features/mcp/AgentLinkApproval'
 import type { AgentGuideTarget } from './features/mcp/AgentGuideModal'
 import { isAgentGuideHash } from './features/mcp/agentGuideState'
 import { BrowserToPwaHandoff, JoinActivityModal } from './features/sharing/JoinActivityModal'
-import { isIosApp, isStandalonePwa } from './pwa/displayMode'
+import { canOfferLive } from './features/liveSharing/iosLive'
+import { isStandalonePwa } from './pwa/displayMode'
 import { useInstallGuide } from './pwa/installGuide'
 import { isInstallPromptPending, markInstallPromptDone, markInstallPromptPending } from './pwa/installPromptState'
 import { InstallPromptCard, type InstallPromptOutcome } from './features/install/InstallPromptCard'
@@ -848,7 +849,7 @@ function LocalizedApp({ aiExpenseClient = null, analyticsClient = null, feedback
             onCurrencyChange={changeActivityCurrency}
             onShareSummary={() => sharing.shareGroup(selectedGroup, selectedMembers, selectedExpenses, 'local')}
             onExportData={() => setModal('csv-export')}
-            onShareLive={isIosApp() ? undefined : () => sharing.openLiveShare(selectedGroup, selectedMembers, selectedExpenses)}
+            onShareLive={canOfferLive() ? () => sharing.openLiveShare(selectedGroup, selectedMembers, selectedExpenses) : undefined}
             onAddFriend={() => setModal('friend')}
             onRemoveFriend={requestFriendRemoval}
             onRestoreFriend={restoreFriend}

@@ -3,7 +3,7 @@ import type { AnalyticsClient, AnalyticsSurface } from '../../analytics'
 import type { ActivityGroup, Expense, Member } from '../../domain/models'
 import type { AppLocale, Translate, TranslationKey } from '../../i18n/localization'
 import type { CreateLiveActivityResult, LiveSession } from '../liveSharing/useLiveActivitySession'
-import { buildLiveActivityUrl } from '../liveSharing/liveActivityLink'
+import { liveInviteUrl } from '../liveSharing/iosLive'
 import { exportActivitySummary, type ShareResult } from './shareActivity'
 import { copyLink, shareLink, type LinkShareResult } from './shareLink'
 import { createSharedActivity, type SharedActivity } from './sharedActivity'
@@ -59,7 +59,7 @@ export function useActivitySharing({
     liveSession?: LiveSession | null,
   ) => {
     analyticsClient?.track('summary_export_clicked', surface, locale)
-    const liveUrl = liveSession ? buildLiveActivityUrl(liveSession.credentials) : undefined
+    const liveUrl = liveSession ? liveInviteUrl(liveSession.credentials) : undefined
     setActivityFeedback({ groupId: group.id, message: t('feedback.summaryPreparing') })
     const result = await exportActivitySummary(group, members, expenses, {
       locale,
@@ -87,13 +87,13 @@ export function useActivitySharing({
   const openCurrentLiveQr = (session: LiveSession) => {
     setQrShare({
       groupName: session.record.snapshot.group.name,
-      url: buildLiveActivityUrl(session.credentials),
+      url: liveInviteUrl(session.credentials),
       activityCode: session.record.code,
     })
   }
 
   const copyCurrentLiveLink = async (session: LiveSession) => {
-    const result = await copyLink(buildLiveActivityUrl(session.credentials))
+    const result = await copyLink(liveInviteUrl(session.credentials))
     notifyLive(t(result === 'copied' ? 'feedback.liveCopied' : 'feedback.liveCopyFailed'))
     if (result === 'copied') onShareCompleted()
   }

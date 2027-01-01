@@ -1,4 +1,4 @@
-# Tally for iPhone · Phase 2
+# Tally for iPhone · Phase 3
 
 This preview runs the existing React app inside Capacitor 8. The Xcode project
 uses Swift Package Manager, a provisional bundle identifier
@@ -32,8 +32,8 @@ manifest when native plugins change. Leave the generated web files out of Git.
 - On iOS, `ios/bootstrap.ts` opens the protected Application Support file before
   React mounts. The first upgrade copies existing Phase 1 activities, identity,
   activity member choices, display currencies, language, theme and the last
-  release notes seen. After a
-  successful save it retires the old copies from the app's WebKit storage.
+  release notes seen. After a successful
+  save it retires the old copies from the app's WebKit storage.
   Safari and Home Screen activities remain separate. Uninstalling the app
   removes its container. This migration does not import a separate Safari store.
 - Saves are serialized. The web view stages the newest revision while the
@@ -44,11 +44,46 @@ manifest when native plugins change. Leave the generated web files out of Git.
 - The iOS shell uses automatic safe-area insets and keyboard resizing. Keep
   the default viewport to avoid double padding. The extra landscape rule in
   `ios/native.css` keeps actions visible on short, wide screens.
-- The iOS build excludes web environment variables, so Live, AI, feedback
-  submission and analytics stay off. Manual expenses and settlements work
-  offline. Choosing another currency can still request an exchange rate.
-  Before enabling Live, separate public HTTPS invites from in-app navigation
-  and test opening the same invite on both platforms.
+- Export a summary or CSV through the native share sheet. Choose Save to
+  Files for a local copy. The PNG travels as one file, including a QR invite
+  when sharing a Live summary. Cancelling leaves the clipboard untouched.
+- Manual expenses and settlements work offline. Choosing another currency can
+  request an exchange rate. AI, feedback submission and analytics stay off.
+
+## Pair an iPhone build with a web deployment
+
+By default, `npm run ios:sync` builds a local-only app. To enable Live, set
+all three variables in the environment of that command. The iOS build ignores
+web `.env` files. Never use a server key. Use a preview project for testing.
+
+| Setting | Value |
+| --- | --- |
+| `TALLY_IOS_SUPABASE_URL` | HTTPS origin of the Supabase project used by that web build |
+| `TALLY_IOS_SUPABASE_PUBLISHABLE_KEY` | The same project's public client key |
+| `TALLY_IOS_INVITE_BASE` | HTTPS address of the paired web app, including its path and trailing slash |
+
+Run `npm run ios:sync` with the same settings after each UI change. Open the
+App project in Xcode and rebuild. Check the pairing with a test activity first.
+Keep credentials and full invites out of logs, screenshots and Git.
+
+1. On iPhone, open **Share → Start live activity**. **Share link**, **Copy link**
+   and the QR code all use the paired web address. Internal navigation stays
+   in the web view.
+2. Open the invite on the web and add an expense. Return to the app and
+   check the revision and balances. Make an edit on iPhone and check it on
+   the web. End sharing when finished.
+3. To join on iPhone, copy a complete link and choose **Join from a link**.
+   Only links for the paired site are accepted. Tapping a link opens the
+   website. Automatic Universal Links and importing Safari storage are outside
+   this preview.
+
+Live uses the web client's revision checks, polling and offline recovery
+screen. The protected file holds bookmarks and recovery copies separately
+from the values staged in WebKit. If the project or web address changes,
+existing shortcuts stay offline to avoid replaying credentials against a
+different service. Restore the original pairing to reconnect. For a different
+pairing, use a separate simulator or remove the previous Live shortcuts
+after preserving any needed data, then restart.
 
 ## Verify the iPhone build
 
@@ -65,7 +100,11 @@ Chromium project repeats the web gesture tests on the iOS bundle using touch
 input. The macOS workflow builds and launches the app on a fresh simulator,
 verifies the native plugin wrote a file, seeds a synthetic trip into that file
 while the app is stopped, then checks the restored dashboard on relaunch.
-Both screenshots are saved in the workflow's `iphone-launch` artifact.
+A final simulator-only driver taps Share and Export share image to verify
+the native sheet. The workflow saves all three screenshots in `iphone-launch`.
+The driver is never part of a normal sync. Separate WebKit tests exercise
+native cancellation and errors, then use two isolated builds and a simulated
+Live service to check editing in both directions, cold start and joining.
 
 On a simulator or phone with the software keyboard enabled, check the name
 dialog, the bottom sheet with the amount field focused, and the Save button.
