@@ -6,6 +6,8 @@ Tally is a local-first, no-account shared-expense PWA: React 19 + TypeScript + V
 
 Read before changing a boundary: [ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md), [CONTRIBUTING.md](CONTRIBUTING.md), and the matching doc in `docs/` (ANALYTICS, LIVE_SHARING_EXPERIMENT, DEPLOYMENT, AI_EXPENSE_PREVIEW, FEEDBACK, EXPENSE_CATEGORIES, FRIEND_REMOVAL, RECEIPT_DIAGNOSTICS).
 
+Read [docs/DESIGN.md](docs/DESIGN.md) before adding or changing a screen. It covers the patterns, shared components, colors and sizes to use, and the places that don't follow them yet.
+
 ## Checks (same as CI)
 
 ```bash
