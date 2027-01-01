@@ -31,7 +31,8 @@ manifest when native plugins change. Leave the generated web files out of Git.
   an app-local root URL and no service worker or web install flow.
 - On iOS, `ios/bootstrap.ts` opens the protected Application Support file before
   React mounts. The first upgrade copies existing Phase 1 activities, identity,
-  activity member choices, display currencies, language and theme. After a
+  activity member choices, display currencies, language, theme and the last
+  release notes seen. After a
   successful save it retires the old copies from the app's WebKit storage.
   Safari and Home Screen activities remain separate. Uninstalling the app
   removes its container. This migration does not import a separate Safari store.

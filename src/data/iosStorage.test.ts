@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { hasSeenLatestChangelog, markLatestChangelogSeen } from '../features/changelog/changelog'
 import { loadLocale, saveLocale } from '../i18n/localization'
 import { loadThemePreference, saveThemePreference } from '../theme/theme'
 import { deviceStorage, installDeviceStorage } from './deviceStorage'
@@ -36,6 +37,7 @@ it('migrates Phase 1 local data once and restores it without any web view storag
   saveIdentity(alice)
   saveThemePreference('dark')
   saveLocale('zh-CN')
+  markLatestChangelogSeen()
   localStorage.setItem('unrelated', 'ignore')
   const first = await openIosStorage(files, localStorage, vi.fn())
   expect(first.getItem('unrelated')).toBeNull()
@@ -48,6 +50,7 @@ it('migrates Phase 1 local data once and restores it without any web view storag
   expect(loadState()).toEqual(trip)
   expect(loadIdentity()).toEqual(alice)
   expect(loadLocale()).toBe('zh-CN')
+  expect(hasSeenLatestChangelog()).toBe(true)
   expect(loadThemePreference()).toBe('dark')
   expect(files.write).toHaveBeenCalledTimes(1)
   installDeviceStorage(undefined)

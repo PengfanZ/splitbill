@@ -47,6 +47,10 @@ test('keeps a saved expense after clearing WebKit and restarting', async ({ page
   await expect(page.getByLabel('Display name')).toHaveCount(0)
   file.locked = false
   await page.getByRole('button', { name: 'Retry' }).tap()
-  await expect(page.getByRole('button', { name: 'Edit Dinner' })).toBeVisible()
+  const expense = page.getByRole('button', { name: 'Edit Dinner' })
+  await expect(expense).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByText(/\$21\.00/).first()).toBeVisible()
+  await expense.tap()
+  await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('42')
 })

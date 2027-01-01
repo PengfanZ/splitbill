@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { CHANGELOG_SEEN_STORAGE_KEY } from '../features/changelog/changelog'
 import { LOCALE_STORAGE_KEY } from '../i18n/localization'
 import { THEME_STORAGE_KEY } from '../theme/theme'
 import { ACTIVITY_IDENTITY_KEY } from './activityIdentity'
@@ -7,7 +8,7 @@ import { EMPTY_STATE, parseState, STORAGE_KEY } from './storage'
 import { VIEW_CURRENCY_KEY } from './viewCurrency'
 
 // Live capabilities, recovery copies and browser session metadata never enter the file.
-const keys = [STORAGE_KEY, IDENTITY_KEY, ACTIVITY_IDENTITY_KEY, VIEW_CURRENCY_KEY, LOCALE_STORAGE_KEY, THEME_STORAGE_KEY] as const
+const keys = [STORAGE_KEY, IDENTITY_KEY, ACTIVITY_IDENTITY_KEY, VIEW_CURRENCY_KEY, LOCALE_STORAGE_KEY, THEME_STORAGE_KEY, CHANGELOG_SEEN_STORAGE_KEY] as const
 const pendingKey = 'tally:ios-pending:v1'
 const snapshotSchema = z.strictObject({
   version: z.literal(1),
