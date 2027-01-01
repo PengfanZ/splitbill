@@ -35,6 +35,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install webkit
+      - run: npx playwright install --only-shell chromium
       - name: Sync the iOS bundle and exercise a local split in WebKit
         run: |
           npm run test:ios
@@ -62,10 +63,25 @@ jobs:
             if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/launch.png"; then exit 0; fi
           done
           exit 1
-      - name: Save the simulator screenshot
+      - name: Check the native file and restore an activity after relaunch
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          data=$(xcrun simctl get_app_container "$DEVICE_ID" "$bundle" data)
+          node ios/simulator-restore.mjs "$data"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/restored.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/restored.png" restored; then exit 0; fi
+          done
+          exit 1
+      - name: Save the simulator screenshots
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: iphone-launch
-          path: ${{ runner.temp }}/launch.png
+          path: |
+            ${{ runner.temp }}/launch.png
+            ${{ runner.temp }}/restored.png
           retention-days: 7

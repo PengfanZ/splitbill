@@ -1,3 +1,5 @@
+import { deviceStorage } from '../data/deviceStorage'
+
 export const THEME_STORAGE_KEY = 'tally:theme:v1'
 export const THEME_MEDIA_QUERY = '(prefers-color-scheme: dark)'
 
@@ -13,7 +15,7 @@ export function isThemePreference(value: string | null): value is ThemePreferenc
   return value === 'system' || value === 'light' || value === 'dark'
 }
 
-export function loadThemePreference(storage: Pick<Storage, 'getItem'> = localStorage): ThemePreference {
+export function loadThemePreference(storage: Pick<Storage, 'getItem'> = deviceStorage()): ThemePreference {
   try {
     const stored = storage.getItem(THEME_STORAGE_KEY)
     return isThemePreference(stored) ? stored : 'system'
@@ -22,7 +24,7 @@ export function loadThemePreference(storage: Pick<Storage, 'getItem'> = localSto
   }
 }
 
-export function saveThemePreference(preference: ThemePreference, storage: Pick<Storage, 'setItem'> = localStorage) {
+export function saveThemePreference(preference: ThemePreference, storage: Pick<Storage, 'setItem'> = deviceStorage()) {
   try {
     storage.setItem(THEME_STORAGE_KEY, preference)
   } catch {
