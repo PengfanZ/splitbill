@@ -28,7 +28,8 @@ import { EntryCurrencyMenu, EntryRateLine } from '../exchangeRates/EntryCurrency
 import { checkEntry } from '../exchangeRates/entryCheck'
 import { exchangeRatesClient, type RatesClient } from '../exchangeRates/ratesApi'
 import { useEntryCurrency } from '../exchangeRates/useEntryCurrency'
-import { prepareReceiptImage } from './receiptImage'
+import { deviceEntry, type PhotoSource } from '../aiExpense/deviceEntry'
+import { prepareReceiptImage, type PreparedReceiptImage } from './receiptImage'
 import { ReceiptApiError, type ReceiptClient } from './receiptApi'
 import {
   calculateReceiptSplit,
@@ -158,6 +159,9 @@ export function ReceiptSplitFlow({
   const foreign = entry.currency !== entry.main
   const symbol = currencySymbol(entry.currency, locale)
   const formatCents = (cents: number) => foreign ? formatEntered(Math.abs(cents) / 100, entry.currency, locale) : money(cents / 100, entry.main, locale)
+  // Ignore a dismissed picker or an earlier scan, even if it finishes after a retry.
+  const scanAttempt = useRef(0)
+  useEffect(() => () => { scanAttempt.current++ }, [])
   const cameraInput = useRef<HTMLInputElement>(null)
   const libraryInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<ReceiptStep>('capture')
@@ -210,20 +214,25 @@ export function ReceiptSplitFlow({
   }, [allItemsAssigned, assignments, draft, expenseId, finalCharges, members])
 
   const resetCapture = () => {
+    scanAttempt.current++
     setError(null)
     setDraft(null)
     setStep('capture')
   }
 
-  const readReceipt = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
+  const scan = async (prepare: () => Promise<PreparedReceiptImage | null>) => {
     setError(null)
+    const attempt = ++scanAttempt.current
     setStep('reading')
     try {
-      const image = await prepareReceiptImage(file)
+      const image = await prepare()
+      if (attempt !== scanAttempt.current) return
+      if (!image) {
+        setStep('capture')
+        return
+      }
       const result = await client.parse({ image, locale, currency: entry.currency })
+      if (attempt !== scanAttempt.current) return
       entry.setCurrency(receiptCurrency(result, entry.currency))
       setDraft(result)
       setTitle(result.merchant?.trim() || t('receipt.title'))
@@ -234,9 +243,22 @@ export function ReceiptSplitFlow({
       setUnresolvedConfirmed(result.unresolvedLines.length === 0)
       setStep('review')
     } catch (cause) {
+      if (attempt !== scanAttempt.current) return
       setError(receiptErrorMessage(cause, t))
       setStep('capture')
     }
+  }
+
+  const readReceipt = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) void scan(() => prepareReceiptImage(file))
+  }
+
+  const choosePhoto = (source: PhotoSource) => {
+    const pick = deviceEntry?.pickPhoto
+    if (pick) void scan(() => pick(source, locale))
+    else (source === 'camera' ? cameraInput : libraryInput).current?.click()
   }
 
   const updateItem = (itemId: string, update: (item: ReceiptDraft['items'][number]) => ReceiptDraft['items'][number]) => {
@@ -340,10 +362,10 @@ export function ReceiptSplitFlow({
           <div><h3>{t('receipt.captureTitle')}</h3><p>{t('receipt.captureHelp')}</p></div>
         </div>
         <div className="receipt-photo-actions">
-          <button type="button" className="receipt-photo-action receipt-photo-action--primary" onClick={() => cameraInput.current?.click()}>
+          <button type="button" className="receipt-photo-action receipt-photo-action--primary" onClick={() => choosePhoto('camera')}>
             <Camera size={25} /><b>{t('receipt.takePhoto')}</b><small>{t('receipt.formats')}</small>
           </button>
-          <button type="button" className="receipt-photo-action" onClick={() => libraryInput.current?.click()}>
+          <button type="button" className="receipt-photo-action" onClick={() => choosePhoto('library')}>
             <ImagePlus size={25} /><b>{t('receipt.choosePhoto')}</b><small>{t('receipt.formats')}</small>
           </button>
           <input ref={cameraInput} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" capture="environment" onChange={readReceipt} />
@@ -351,7 +373,7 @@ export function ReceiptSplitFlow({
         </div>
         {error ? <div className="receipt-error" role="alert"><AlertCircle size={18} /><span><b>{t('receipt.errorTitle')}</b><small>{error}</small></span><Button onClick={resetCapture}>{t('receipt.tryAgain')}</Button></div> : null}
         <div className="split-note ai-privacy-note"><ShieldCheck size={18} /><span>{t('receipt.privacy')}</span></div>
-        <div className="modal-actions"><Button onClick={onBackToManual}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => cameraInput.current?.click()}>{t('receipt.takePhoto')}</Button></div>
+        <div className="modal-actions"><Button onClick={onBackToManual}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => choosePhoto('camera')}>{t('receipt.takePhoto')}</Button></div>
       </div>
     )
   }

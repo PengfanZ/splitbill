@@ -5,6 +5,7 @@ final class TallyController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(TallyStorage())
         bridge?.registerPluginInstance(TallyShare())
+        bridge?.registerPluginInstance(TallyReceipt())
     }
 }
 

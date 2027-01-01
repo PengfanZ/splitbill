@@ -18,6 +18,7 @@
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		971AA6832FE993A70072D4E8 /* TallyStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 971AA6822FE993A50072D4E8 /* TallyStorage.swift */; };
 		872AB3932FE993A70072D4E8 /* TallyShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 872AB3922FE993A50072D4E8 /* TallyShare.swift */; };
+		073DC4832FE993A70072D4E8 /* TallyReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073DC4822FE993A50072D4E8 /* TallyReceipt.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +34,7 @@
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		971AA6822FE993A50072D4E8 /* TallyStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyStorage.swift; sourceTree = "<group>"; };
 		872AB3922FE993A50072D4E8 /* TallyShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyShare.swift; sourceTree = "<group>"; };
+		073DC4822FE993A50072D4E8 /* TallyReceipt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TallyReceipt.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -71,6 +73,7 @@
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				971AA6822FE993A50072D4E8 /* TallyStorage.swift */,
 				872AB3922FE993A50072D4E8 /* TallyShare.swift */,
+				073DC4822FE993A50072D4E8 /* TallyReceipt.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -168,6 +171,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				971AA6832FE993A70072D4E8 /* TallyStorage.swift in Sources */,
 				872AB3932FE993A70072D4E8 /* TallyShare.swift in Sources */,
+				073DC4832FE993A70072D4E8 /* TallyReceipt.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

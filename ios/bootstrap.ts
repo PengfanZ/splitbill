@@ -1,3 +1,5 @@
+import { installExpenseEntry } from './expenseEntry'
+import type { liveConfig } from './liveConfig'
 import { installShareSheet } from './share'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { installDeviceStorage } from '../src/data/deviceStorage'
@@ -7,7 +9,7 @@ import { createLiveActivityClient } from '../src/features/liveSharing/liveActivi
 import { loadLocale } from '../src/i18n/localization'
 import { applyResolvedTheme, getSystemThemePreference, loadThemePreference, resolveTheme } from '../src/theme/theme'
 
-declare const __IOS_LIVE__: { supabaseUrl: string; publishableKey: string; inviteBase: string } | null
+declare const __IOS_LIVE__: ReturnType<typeof liveConfig>
 
 const warning = document.querySelector<HTMLDivElement>('#storage-warning')!
 const retry = warning.querySelector('button')!
@@ -27,7 +29,8 @@ async function start() {
   let liveCompatible = true
   // The HTTP WebKit preview can run without a bridge. The shipped app must
   // never fall back to a blank browser store when native storage is unavailable.
-  if (location.protocol === 'capacitor:' || Capacitor.isNativePlatform()) {
+  const native = location.protocol === 'capacitor:' || Capacitor.isNativePlatform()
+  if (native) {
     try {
       const files = registerPlugin<NativeFiles>('TallyStorage')
       const storage = await openIosStorage(files, localStorage, failed => {
@@ -45,6 +48,7 @@ async function start() {
     }
   }
   if (live && liveCompatible) {
+    installExpenseEntry(live, native)
     installIosLive({ inviteBase: live.inviteBase, client: createLiveActivityClient(live) })
   }
   await import('../src/main')

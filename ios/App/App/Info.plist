@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Record a spoken expense when you tap Start recording. Tally sends the recording for AI drafting.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a receipt photo for Tally to send for AI itemization.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save a summary image to Photos when you choose Save Image.</string>
   <key>CAPACITOR_DEBUG</key>

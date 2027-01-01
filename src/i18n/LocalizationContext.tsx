@@ -13,6 +13,10 @@ import {
 
 const iosCopy: Record<AppLocale, Partial<Record<TranslationKey, string>>> = {
   en: {
+    'expense.voicePermission': 'Allow microphone access for Tally in Settings or enter the expense manually.',
+    'expense.voiceStartTimeout': 'The microphone didn’t start. Try again or enter the expense manually.',
+    'expense.voiceUnsupported': 'Voice entry is unavailable on this device. Use Describe or Manual.',
+    'receipt.formats': 'One photo · resized before sending',
     'join.eyebrow': 'Live invite',
     'join.continueTitle': 'Paste your invitation',
     'join.continueText': 'Copy the whole link from Safari or a message. Anyone with the link can edit the activity.',
@@ -23,6 +27,10 @@ const iosCopy: Record<AppLocale, Partial<Record<TranslationKey, string>>> = {
     'fresh.description': 'Create a group for a trip, home, dinner, or anything you share. Activities stay on this device until you share them.',
   },
   'zh-CN': {
+    'expense.voicePermission': '请在“设置”中允许 Tally 使用麦克风，或手动填写支出。',
+    'expense.voiceStartTimeout': '麦克风未启动，请重试或手动填写支出。',
+    'expense.voiceUnsupported': '此设备无法使用语音录入，请使用文字 AI 或手动填写。',
+    'receipt.formats': '单张照片 · 发送前自动压缩',
     'join.eyebrow': '实时邀请',
     'join.continueTitle': '粘贴邀请链接',
     'join.continueText': '从 Safari 或消息中复制完整链接。任何获得链接的人都可以编辑活动。',

@@ -1,25 +1,6 @@
-import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { simulateFile } from './bridge'
-
-const web = 'https://tally.test/splitbill/'
-const app = 'https://iphone.test/'
-const backend = 'https://live-sharing.test'
-const key = 'sb_publishable_fixture'
-
-async function serve(page: Page, base: string, dir: string) {
-  await page.route(base + '**', route => {
-    const relative = new URL(route.request().url()).pathname.slice(new URL(base).pathname.length)
-    return route.fulfill({ path: join(dir, relative || 'index.html') })
-  })
-}
-
-async function identify(page: Page, url: string, name: string) {
-  await page.goto(url)
-  await page.getByLabel('Display name').fill(name)
-  await page.getByRole('button', { name: 'Continue' }).tap()
-}
+import { app, backend, buildTestApp, identify, serve, web } from './testBuild'
 
 async function expense(page: Page, description: string, amount: string) {
   await page.getByRole('button', { name: 'Add expense' }).tap()
@@ -32,16 +13,8 @@ test('a Live invite travels from iPhone to web and back, including after a cold 
   test.setTimeout(90_000)
   const iosDir = info.outputPath('ios')
   const webDir = info.outputPath('web')
-  // Build into isolated test output. Neither the simulator nor dist/ should
-  // ship the test project, even if these tests fail.
-  for (const ios of [true, false]) {
-    const settings = ios
-      ? { TALLY_IOS_SUPABASE_URL: backend, TALLY_IOS_SUPABASE_PUBLISHABLE_KEY: key, TALLY_IOS_INVITE_BASE: web }
-      : { VITE_SUPABASE_URL: backend, VITE_SUPABASE_PUBLISHABLE_KEY: key, VITE_GA_MEASUREMENT_ID: '' }
-    execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build',
-      ...(ios ? ['--config', 'vite.ios.config.ts'] : ['--base=/splitbill/']),
-      '--outDir', ios ? iosDir : webDir], { env: { ...process.env, ...settings }, stdio: 'pipe' })
-  }
+  buildTestApp(iosDir, 'ios')
+  buildTestApp(webDir, 'web')
 
   const code = 'AB12CD34EF'
   const token = 'a'.repeat(64)

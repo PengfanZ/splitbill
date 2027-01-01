@@ -1,4 +1,4 @@
-# Tally for iPhone · Phase 3
+# Tally for iPhone · Phase 4
 
 This preview runs the existing React app inside Capacitor 8. The Xcode project
 uses Swift Package Manager, a provisional bundle identifier
@@ -48,7 +48,7 @@ manifest when native plugins change. Leave the generated web files out of Git.
   Files for a local copy. The PNG travels as one file, including a QR invite
   when sharing a Live summary. Cancelling leaves the clipboard untouched.
 - Manual expenses and settlements work offline. Choosing another currency can
-  request an exchange rate. AI, feedback submission and analytics stay off.
+  request an exchange rate. Feedback submission and analytics stay off.
 
 ## Pair an iPhone build with a web deployment
 
@@ -85,6 +85,32 @@ different service. Restore the original pairing to reconnect. For a different
 pairing, use a separate simulator or remove the previous Live shortcuts
 after preserving any needed data, then restart.
 
+## Enable expense drafting on a paired build
+
+Manual entry is always first. The two iPhone switches default to off and
+only accept the exact value `true`. Set them alongside the three pairing
+variables above when running `npm run ios:sync`. The app ignores web flags.
+The server switches in [the drafting guide](AI_EXPENSE_PREVIEW.md) must also
+be enabled on the same preview project. Keep provider keys on the server.
+
+| iPhone switch | Tabs | Edge Function |
+| --- | --- | --- |
+| `TALLY_IOS_AI_EXPENSE_ENABLED` | Describe and Speak | `parse-expense` |
+| `TALLY_IOS_RECEIPT_SPLIT_ENABLED` | Receipt | `parse-receipt` |
+
+- Describe and Speak use the web app's existing request validation, clarification
+  and review screens. Recording starts only on a tap. WebKit converts audio to
+  mono 16 kHz WAV for the request. The limit is 60 seconds. Backgrounding or
+  interrupting an active recording discards it.
+- Receipt offers the camera and the system single-photo picker. The library
+  picker needs no access to other photos. Tally renders an oriented JPEG with
+  a maximum long edge of 2,048 pixels and a 3 MiB upload limit, without the
+  original file metadata. Cancelling selection sends nothing. Cancelling an
+  in-progress scan ignores its result but cannot recall a request already sent.
+- Drafts are for review. Saving remains explicit. The native activity store
+  does not keep recordings, receipt images or the original AI request.
+  Receipt client diagnostics are disabled in the iPhone app.
+
 ## Verify the iPhone build
 
 ```sh
@@ -101,10 +127,16 @@ input. The macOS workflow builds and launches the app on a fresh simulator,
 verifies the native plugin wrote a file, seeds a synthetic trip into that file
 while the app is stopped, then checks the restored dashboard on relaunch.
 A final simulator-only driver taps Share and Export share image to verify
-the native sheet. The workflow saves all three screenshots in `iphone-launch`.
-The driver is never part of a normal sync. Separate WebKit tests exercise
+the native sheet. A second test-only build checks WebKit recording APIs and opens the system
+photo picker without reading photos or recording audio. The workflow saves
+the screenshots in `iphone-launch`.
+These drivers are never part of a normal sync. Separate WebKit tests exercise
 native cancellation and errors, then use two isolated builds and a simulated
 Live service to check editing in both directions, cold start and joining.
+Drafting tests use a simulated picker, a silent audio stream through the real
+WebKit recorder, and simulated service responses. On a physical iPhone also
+test microphone and camera denial, backgrounding, portrait HEIC orientation,
+a library cancellation and expense confirmation with test data.
 
 On a simulator or phone with the software keyboard enabled, check the name
 dialog, the bottom sheet with the amount field focused, and the Save button.

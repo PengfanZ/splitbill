@@ -93,6 +93,30 @@ jobs:
             if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/sharing.png" sharing; then exit 0; fi
           done
           exit 1
+      - name: Verify recording support and open the native receipt picker
+        env:
+          TALLY_IOS_SUPABASE_URL: https://live-sharing.test
+          TALLY_IOS_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+          TALLY_IOS_INVITE_BASE: https://tally.test/splitbill/
+          TALLY_IOS_AI_EXPENSE_ENABLED: 'true'
+          TALLY_IOS_RECEIPT_SPLIT_ENABLED: 'true'
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          npm run ios:sync
+          cp ios/simulator-entry.js ios/App/App/public/
+          sed -i '' 's|</body>|<script src="/simulator-entry.js"></script></body>|' ios/App/App/public/index.html
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/picker.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/picker.png" picker; then exit 0; fi
+          done
+          exit 1
       - name: Save the simulator screenshots
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
@@ -102,4 +126,5 @@ jobs:
             ${{ runner.temp }}/launch.png
             ${{ runner.temp }}/restored.png
             ${{ runner.temp }}/sharing.png
+            ${{ runner.temp }}/picker.png
           retention-days: 7

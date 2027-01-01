@@ -44,3 +44,13 @@ it('keeps internal navigation local and only imports links for the paired site',
   expect(extractLiveActivityHash(inviteBase + 'other/' + invite.hash)).toBeNull()
   expect(extractLiveActivityHash(invite.hash)).toBeNull()
 })
+
+it('keeps iPhone drafting off unless individually enabled for the paired project', () => {
+  expect(liveConfig({ ...settings, VITE_AI_EXPENSE_ENABLED: 'true', VITE_RECEIPT_SPLIT_ENABLED: 'true' }))
+    .toMatchObject({ aiEnabled: false, receiptEnabled: false })
+  expect(liveConfig({ ...settings, TALLY_IOS_AI_EXPENSE_ENABLED: 'true' }))
+    .toMatchObject({ aiEnabled: true, receiptEnabled: false })
+  expect(liveConfig({ ...settings, TALLY_IOS_RECEIPT_SPLIT_ENABLED: 'true', TALLY_IOS_AI_EXPENSE_ENABLED: '1' }))
+    .toMatchObject({ aiEnabled: false, receiptEnabled: true })
+  expect(() => liveConfig({ TALLY_IOS_AI_EXPENSE_ENABLED: 'true' })).toThrow()
+})

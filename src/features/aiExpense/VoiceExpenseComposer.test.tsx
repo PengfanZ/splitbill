@@ -124,6 +124,80 @@ describe('voice expense composer', () => {
     vi.unstubAllGlobals()
   })
 
+  it('releases a late permission grant when the iPhone app is no longer visible', async () => {
+    const user = userEvent.setup()
+    const { stream, stop } = createStream()
+    let grant!: (stream: MediaStream) => void
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockReturnValueOnce(new Promise(resolve => { grant = resolve }))
+    document.documentElement.dataset.platform = 'ios'
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      const parseBatch = vi.fn()
+      renderComposer({ parseBatch })
+      await user.click(screen.getByRole('button', { name: 'Start recording' }))
+      fireEvent(document, new Event('visibilitychange'))
+      await act(async () => grant(stream))
+      expect(stop).toHaveBeenCalledOnce()
+      expect(parseBatch).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Start recording' })).toBeEnabled()
+    } finally {
+      hidden.mockRestore()
+      delete document.documentElement.dataset.platform
+    }
+  })
+
+  it.each([true, false])('discards a system-interrupted iPhone recording (background first: %s)', async background => {
+    const user = userEvent.setup()
+    const { stream, stop } = createStream()
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(stream)
+    const start = vi.spyOn(FakeMediaRecorder.prototype, 'start')
+    document.documentElement.dataset.platform = 'ios'
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      const parseBatch = vi.fn()
+      renderComposer({ parseBatch })
+      await user.click(screen.getByRole('button', { name: 'Start recording' }))
+      await screen.findByText('Listening… tap to stop')
+      const recorder = start.mock.instances[0] as FakeMediaRecorder
+      recorder.state = 'inactive'
+      if (background) fireEvent(document, new Event('visibilitychange'))
+      act(() => recorder.onstop?.())
+      expect(stop).toHaveBeenCalledOnce()
+      expect(parseBatch).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Start recording' })).toBeEnabled()
+    } finally {
+      start.mockRestore()
+      hidden.mockRestore()
+      delete document.documentElement.dataset.platform
+    }
+  })
+
+  it('discards an unfinished iPhone recording on background and allows a fresh attempt', async () => {
+    const user = userEvent.setup()
+    const { stream, stop } = createStream()
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValueOnce(stream)
+    const parseBatch = vi.fn().mockResolvedValue(batch)
+    document.documentElement.dataset.platform = 'ios'
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+    try {
+      renderComposer({ parseBatch })
+      await user.click(screen.getByRole('button', { name: 'Start recording' }))
+      await screen.findByText('Listening… tap to stop')
+      fireEvent(document, new Event('visibilitychange'))
+      expect(stop).not.toHaveBeenCalled()
+      hidden.mockReturnValue(true)
+      fireEvent(document, new Event('visibilitychange'))
+      expect(stop).toHaveBeenCalledOnce()
+      expect(parseBatch).not.toHaveBeenCalled()
+      hidden.mockReturnValue(false)
+      await recordOnce(user)
+      await waitFor(() => expect(parseBatch).toHaveBeenCalledOnce())
+    } finally {
+      hidden.mockRestore()
+      delete document.documentElement.dataset.platform
+    }
+  })
+
   it('records voice, creates a reviewable draft, and stops the microphone', async () => {
     const user = userEvent.setup()
     const { stream, stop } = createStream()
