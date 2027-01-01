@@ -67,5 +67,6 @@ Native PNG sharing in `src/features/sharing/shareActivity.ts` passes `{ files: [
 ## Workflow
 
 - Work on a feature branch and open a PR to `main`; merging to `main` runs CI and deploys (migrations → Edge Functions → GitHub Pages). When a branch is done and checks pass, push it and open the PR without asking. Merging and deploying still wait for the maintainer.
+- Cloudflare Pages builds every PR branch and comments its address on the PR: `https://<branch, with / as ->.tally-ai-preview.pages.dev`. It uses the preview backend, not production. Use it to try a change on a real phone before merging.
 - Deploy only when the maintainer explicitly asks. After deploying, verify the production URL (fetch the HTML, then the referenced `assets/index-*.js`), not just the local build. Clean up any smoke-test data.
 - Report security issues privately per [SECURITY.md](SECURITY.md); never describe unfixed vulnerabilities in public files, commits, or PRs.
