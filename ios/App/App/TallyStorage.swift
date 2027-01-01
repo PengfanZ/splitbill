@@ -11,7 +11,7 @@ final class TallyController: CAPBridgeViewController {
 final class TallyStorage: CAPPlugin, CAPBridgedPlugin {
     let identifier = "TallyStorage"
     let jsName = "TallyStorage"
-    let pluginMethods = [
+    let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "read", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "write", returnType: CAPPluginReturnPromise)
     ]
