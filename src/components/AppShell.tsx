@@ -21,6 +21,8 @@ import { money } from '../domain/expenses'
 import type { ActivityGroup, Member } from '../domain/models'
 import type { ShownBalance } from '../domain/viewAmounts'
 import { useLocalization } from '../i18n/LocalizationContext'
+import { canOfferLive } from '../features/liveSharing/iosLive'
+import { isIosApp } from '../pwa/displayMode'
 import { AboutTally } from './AboutTally'
 import { Button, IconButton } from './Button'
 import { ExperimentalTag } from './ExperimentalTag'
@@ -100,7 +102,7 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
         </div>
         <div className="sidebar-actions">
           <Button variant="primary" className="add-button" onClick={() => { onCreate(); setMobileOpen(false) }}><Plus size={20} />{t('nav.newActivity')}</Button>
-          <Button className="join-button" onClick={() => { onJoin(); setMobileOpen(false) }}><Link2 size={17} />{t('nav.joinActivity')}</Button>
+          {canOfferLive() && <Button className="join-button" onClick={() => { onJoin(); setMobileOpen(false) }}><Link2 size={17} />{t('nav.joinActivity')}</Button>}
         </div>
         <div className="group-section">
           <p className="section-label">{t('nav.yourActivities')}</p>
@@ -123,12 +125,14 @@ export function Sidebar({ groups, selectedId, liveActivityCodes = EMPTY_LIVE_ACT
             <Sparkles size={16} />{t('nav.whatsNew')}
             {hasUnreadChangelog ? <span className="changelog-unread" aria-label={t('nav.newUpdates')} /> : null}
           </button>
-          <button className="source-link feedback-link" onClick={() => { onSendFeedback(); setMobileOpen(false) }}>
-            <MessageSquareText size={16} />{t('nav.sendFeedback')}
-          </button>
-          <button className="source-link agent-guide-link" onClick={() => { onShowAgentGuide(); setMobileOpen(false) }}>
-            <SquareTerminal size={16} /><span className="source-link-label">{t('nav.useWithAgents')}<ExperimentalTag /></span>
-          </button>
+          {!isIosApp() && <>
+            <button className="source-link feedback-link" onClick={() => { onSendFeedback(); setMobileOpen(false) }}>
+              <MessageSquareText size={16} />{t('nav.sendFeedback')}
+            </button>
+            <button className="source-link agent-guide-link" onClick={() => { onShowAgentGuide(); setMobileOpen(false) }}>
+              <SquareTerminal size={16} /><span className="source-link-label">{t('nav.useWithAgents')}<ExperimentalTag /></span>
+            </button>
+          </>}
           <a className="source-link" href="https://github.com/PengfanZ/splitbill" target="_blank" rel="noreferrer"><Github size={16} />{t('nav.sourceCode')}</a>
           {groups.length ? <button className="reset-button" onClick={onReset}>{t('nav.resetData')}</button> : null}
         </div>
@@ -174,10 +178,13 @@ export function FreshStart({ onCreate, onJoin }: { onCreate: () => void; onJoin:
         <p className="fresh-kicker">{t('fresh.kicker')}</p>
         <h1>{t('fresh.title')}</h1>
         <p>{t('fresh.description')}</p>
-        <div className="fresh-actions"><Button variant="primary" className="fresh-button" onClick={onCreate}><Plus size={18} />{t('fresh.create')}</Button><Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button></div>
+        <div className="fresh-actions">
+          <Button variant="primary" className="fresh-button" onClick={onCreate}><Plus size={18} />{t('fresh.create')}</Button>
+          {canOfferLive() && <Button className="fresh-button" onClick={onJoin}><Link2 size={17} />{t('fresh.join')}</Button>}
+        </div>
         <div className="fresh-steps"><span><b>1</b>{t('fresh.stepName')}</span><span><b>2</b>{t('fresh.stepFriends')}</span><span><b>3</b>{t('fresh.stepSplit')}</span></div>
       </div>
-      <AboutTally />
+      {!isIosApp() && <AboutTally />}
     </main>
   )
 }

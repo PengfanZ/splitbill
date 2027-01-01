@@ -1,3 +1,4 @@
+import { deviceStorage } from '../data/deviceStorage'
 import type { AppLocale } from './locales'
 
 export { SUPPORTED_LOCALES, type AppLocale } from './locales'
@@ -1194,7 +1195,7 @@ export function resolveLocale(stored: string | null, browserLanguages: readonly 
   return browserLanguages.map(normalizeLocale).find(Boolean) ?? 'en'
 }
 
-export function loadLocale(storage: Storage = localStorage, browserLanguages: readonly string[] = navigator.languages, timeZone = getLocalTimeZone()) {
+export function loadLocale(storage: Pick<Storage, 'getItem'> = deviceStorage(), browserLanguages: readonly string[] = navigator.languages, timeZone = getLocalTimeZone()) {
   try {
     return resolveLocale(storage.getItem(LOCALE_STORAGE_KEY), browserLanguages, timeZone)
   } catch {
@@ -1202,7 +1203,7 @@ export function loadLocale(storage: Storage = localStorage, browserLanguages: re
   }
 }
 
-export function saveLocale(locale: AppLocale, storage: Storage = localStorage) {
+export function saveLocale(locale: AppLocale, storage: Pick<Storage, 'setItem'> = deviceStorage()) {
   try {
     storage.setItem(LOCALE_STORAGE_KEY, locale)
   } catch {

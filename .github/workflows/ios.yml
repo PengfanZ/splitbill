@@ -1,0 +1,140 @@
+name: iOS simulator
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'src/**'
+      - 'e2e-ios/**'
+      - 'public/theme-init.js'
+      - 'capacitor.config.ts'
+      - 'vite.ios.config.ts'
+      - 'playwright.ios.config.ts'
+      - 'package*.json'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install webkit
+      - run: npx playwright install --only-shell chromium
+      - name: Sync the iOS bundle and exercise a local split in WebKit
+        run: |
+          npm run test:ios
+          git diff --exit-code -- ios/App/CapApp-SPM/Package.swift
+      - name: Verify an unsigned Release archive before adding simulator drivers
+        run: |
+          python3 ios/test-release.py
+          archive="$RUNNER_TEMP/Tally.xcarchive"
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$archive" -derivedDataPath "$RUNNER_TEMP/Tally" \
+            CODE_SIGNING_ALLOWED=NO archive
+          app="$archive/Products/Applications/App.app"
+          python3 ios/check-release.py "$app"
+      - name: Build for an available iPhone simulator
+        run: |
+          xcodebuild -version
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[]
+              | select(.name | startswith("iPhone"))] | last.udid')
+          echo "DEVICE_ID=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+      - name: Launch Tally and verify onboarding appears
+        run: |
+          app="$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl install "$DEVICE_ID" "$app"
+          xcrun swiftc ios/check-launch.swift -o "$RUNNER_TEMP/check-launch"
+          xcrun simctl launch "$DEVICE_ID" io.github.pengfanz.tally -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/launch.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/launch.png"; then exit 0; fi
+          done
+          exit 1
+      - name: Check the native file and restore an activity after relaunch
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          data=$(xcrun simctl get_app_container "$DEVICE_ID" "$bundle" data)
+          node ios/simulator-restore.mjs "$data"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/restored.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/restored.png" restored; then exit 0; fi
+          done
+          exit 1
+      - name: Open the native share sheet for the restored trip
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          cp ios/simulator-share.js ios/App/App/public/
+          sed -i '' 's|</body>|<script src="/simulator-share.js"></script></body>|' ios/App/App/public/index.html
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/sharing.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/sharing.png" sharing; then exit 0; fi
+          done
+          exit 1
+      - name: Verify recording support and open the native receipt picker
+        env:
+          TALLY_IOS_SUPABASE_URL: https://live-sharing.test
+          TALLY_IOS_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fixture
+          TALLY_IOS_INVITE_BASE: https://tally.test/splitbill/
+          TALLY_IOS_AI_EXPENSE_ENABLED: 'true'
+          TALLY_IOS_RECEIPT_SPLIT_ENABLED: 'true'
+        run: |
+          bundle=io.github.pengfanz.tally
+          xcrun simctl terminate "$DEVICE_ID" "$bundle"
+          npm run ios:sync
+          cp ios/simulator-entry.js ios/App/App/public/
+          sed -i '' 's|</body>|<script src="/simulator-entry.js"></script></body>|' ios/App/App/public/index.html
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath "$RUNNER_TEMP/Tally" build
+          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/Tally/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$DEVICE_ID" "$bundle" -AppleLanguages '(en)' -AppleLocale en_US
+          for attempt in {1..10}; do
+            sleep 3
+            xcrun simctl io "$DEVICE_ID" screenshot "$RUNNER_TEMP/picker.png"
+            if "$RUNNER_TEMP/check-launch" "$RUNNER_TEMP/picker.png" picker; then exit 0; fi
+          done
+          exit 1
+      - name: Save the simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: iphone-launch
+          path: |
+            ${{ runner.temp }}/launch.png
+            ${{ runner.temp }}/restored.png
+            ${{ runner.temp }}/sharing.png
+            ${{ runner.temp }}/picker.png
+          retention-days: 7

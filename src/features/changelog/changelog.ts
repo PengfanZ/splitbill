@@ -1,3 +1,4 @@
+import { deviceStorage } from '../../data/deviceStorage.ts'
 import type { AppLocale, TranslationKey } from '../../i18n/localization'
 
 export const CHANGELOG_SEEN_STORAGE_KEY = 'tally:changelog-seen:v1'
@@ -220,7 +221,7 @@ export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
 
 export const LATEST_CHANGELOG_ID = CHANGELOG_ENTRIES[0].id
 
-export function hasSeenLatestChangelog(storage: Storage = localStorage) {
+export function hasSeenLatestChangelog(storage: Pick<Storage, 'getItem'> = deviceStorage()) {
   try {
     return storage.getItem(CHANGELOG_SEEN_STORAGE_KEY) === LATEST_CHANGELOG_ID
   } catch {
@@ -228,7 +229,7 @@ export function hasSeenLatestChangelog(storage: Storage = localStorage) {
   }
 }
 
-export function markLatestChangelogSeen(storage: Storage = localStorage) {
+export function markLatestChangelogSeen(storage: Pick<Storage, 'setItem'> = deviceStorage()) {
   try {
     storage.setItem(CHANGELOG_SEEN_STORAGE_KEY, LATEST_CHANGELOG_ID)
   } catch {

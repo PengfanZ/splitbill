@@ -7,6 +7,7 @@ import { LOCALE_STORAGE_KEY } from './localization'
 function Harness() {
   const { locale, setLocale, t, timeZone, formatDateTime } = useLocalization()
   return <>
+    <output aria-label="storage">{t('identity.storedLocally')}</output>
     <output aria-label="locale">{locale}</output>
     <output aria-label="translation">{t('topbar.settings')}</output>
     <output aria-label="time-zone">{timeZone}</output>
@@ -25,6 +26,20 @@ describe('LocalizationProvider', () => {
     expect(screen.getByLabelText('time-zone')).not.toBeEmptyDOMElement()
     expect(screen.getByLabelText('date')).not.toBeEmptyDOMElement()
     await user.click(screen.getByRole('button', { name: 'Chinese' }))
+  })
+
+  it('describes app storage in both languages on iOS', async () => {
+    document.documentElement.dataset.platform = 'ios'
+    try {
+      const user = userEvent.setup()
+      render(<LocalizationProvider initialLocale="en"><Harness /></LocalizationProvider>)
+      expect(screen.getByLabelText('storage')).toHaveTextContent('Stored only in this app')
+      await user.click(screen.getByRole('button', { name: 'Chinese' }))
+      expect(screen.getByLabelText('storage')).toHaveTextContent('仅保存在此应用中')
+      expect(screen.getByLabelText('translation')).toHaveTextContent('设置')
+    } finally {
+      delete document.documentElement.dataset.platform
+    }
   })
 
   it('switches immediately, persists the choice, and updates document metadata', async () => {

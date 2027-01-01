@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "在你点按“开始录音”后录下口述的支出。Tally 会发送录音，由 AI 生成草稿。";
+"NSCameraUsageDescription" = "拍摄收据照片，由 Tally 发送给 AI 识别明细。";
+"NSPhotoLibraryAddUsageDescription" = "在你选择“存储图像”时，将摘要图片存储到“照片”。";

@@ -4,6 +4,7 @@ import { Button } from '../../components/Button'
 import type { CurrencyCode } from '../../domain/currency'
 import type { Member } from '../../domain/models'
 import { useLocalization } from '../../i18n/LocalizationContext'
+import { isIosApp } from '../../pwa/displayMode'
 import { AiExpenseApiError, type AiExpenseClient } from './aiExpenseApi'
 import {
   AI_EXPENSE_ANSWER_MAX_LENGTH,
@@ -72,6 +73,7 @@ export function VoiceExpenseComposer({
   const recorderRef = useRef<MediaRecorder | null>(null)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const startedAtRef = useRef(0)
+  const requestedStop = useRef(false)
   const audioRef = useRef<VoiceAiExpenseRequest['audio'] | null>(null)
   const mountedRef = useRef(true)
   const requestAttemptRef = useRef(0)
@@ -91,6 +93,28 @@ export function VoiceExpenseComposer({
       stopTracks(streamRef.current)
     }
   }, [])
+
+  // Backgrounding the iPhone app must never submit a partial recording.
+  useEffect(() => {
+    if (!isIosApp() || (state !== 'requesting' && state !== 'recording')) return
+    const discard = () => {
+      if (!document.hidden) return
+      requestAttemptRef.current++
+      clearTimer()
+      const recorder = recorderRef.current
+      if (recorder) {
+        recorder.onstop = null
+        recorder.onerror = null
+        if (recorder.state === 'recording') recorder.stop()
+      }
+      stopTracks(streamRef.current)
+      streamRef.current = null
+      recorderRef.current = null
+      setState('idle')
+    }
+    document.addEventListener('visibilitychange', discard)
+    return () => document.removeEventListener('visibilitychange', discard)
+  }, [state])
 
   const parse = async (
     audio: VoiceAiExpenseRequest['audio'],
@@ -141,6 +165,7 @@ export function VoiceExpenseComposer({
   }
 
   const stopRecording = () => {
+    requestedStop.current = true
     clearTimer()
     if (recorderRef.current?.state === 'recording') recorderRef.current.stop()
   }
@@ -166,6 +191,7 @@ export function VoiceExpenseComposer({
       streamRef.current = stream
       const mimeType = preferredRecorderMimeType()
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      requestedStop.current = false
       recorderRef.current = recorder
       const chunks: Blob[] = []
       recorder.ondataavailable = event => {
@@ -176,6 +202,12 @@ export function VoiceExpenseComposer({
         streamRef.current = null
         recorderRef.current = null
         if (!mountedRef.current) return
+        if (isIosApp() && !requestedStop.current) {
+          // iOS can interrupt a stream before visibilitychange, e.g. for a call.
+          clearTimer()
+          setState('idle')
+          return
+        }
         void processRecording(chunks, recorder.mimeType || mimeType || 'audio/webm')
       }
       recorder.onerror = () => {

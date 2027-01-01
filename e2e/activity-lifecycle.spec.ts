@@ -526,10 +526,8 @@ test('centers the create activity dialog on mobile and completes the flow', asyn
 
   const dialog = page.getByRole('dialog', { name: 'What are you sharing?' })
   await expect(dialog).toBeVisible()
-  await expect.poll(async () => dialog.evaluate(element => {
-    const bounds = element.getBoundingClientRect()
-    return Math.abs(bounds.top + bounds.height / 2 - window.innerHeight / 2)
-  })).toBeLessThanOrEqual(1)
+  // The rise animation passes within one pixel before it reaches the center.
+  await dialog.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)))
   const dialogBounds = await dialog.evaluate(element => {
     const bounds = element.getBoundingClientRect()
     return {

@@ -59,3 +59,15 @@ it('fails clearly when the root element is missing', async () => {
   await expect(import('./main')).rejects.toThrow('Tally requires a root element')
   expect(createRoot).not.toHaveBeenCalled()
 })
+
+it('uses only the installed expense clients when launched through the device entry', async () => {
+  const { installDeviceEntry } = await import('./features/aiExpense/deviceEntry')
+  const ai = { parse: vi.fn(), parseBatch: vi.fn() }
+  const receipt = { parse: vi.fn() }
+  installDeviceEntry({ ai, receipt })
+  await import('./main')
+  expect(render.mock.calls[0][0].props.children.props).toMatchObject({
+    aiExpenseClient: ai, receiptClient: receipt, analyticsClient: null, feedbackClient: null,
+  })
+  installDeviceEntry(undefined)
+})

@@ -1,5 +1,6 @@
 /node_modules
 /dist
+/dist-ios
 /packages/tally-splitbill-mcp/dist
 /coverage
 /playwright-report

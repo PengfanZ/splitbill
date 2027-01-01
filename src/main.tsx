@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { combineAnalyticsClients, createConfiguredAnalyticsClient } from './analytics'
 import { createConfiguredGoogleAnalyticsClient } from './googleAnalytics'
+import { deviceEntry } from './features/aiExpense/deviceEntry'
 import { createConfiguredAiExpenseClient } from './features/aiExpense/aiExpenseApi'
 import { createConfiguredFeedbackClient } from './features/feedback/feedbackApi'
 import { createConfiguredReceiptClient } from './features/receiptSplit/receiptApi'
@@ -23,9 +24,9 @@ if (isEmbeddedWindow()) {
     createConfiguredAnalyticsClient(),
     createConfiguredGoogleAnalyticsClient(),
   )
-  const aiExpenseClient = createConfiguredAiExpenseClient()
+  const aiExpenseClient = deviceEntry ? deviceEntry.ai : createConfiguredAiExpenseClient()
   const feedbackClient = createConfiguredFeedbackClient()
-  const receiptClient = createConfiguredReceiptClient()
+  const receiptClient = deviceEntry ? deviceEntry.receipt : createConfiguredReceiptClient()
   createRoot(rootElement).render(
     <StrictMode>
       <App aiExpenseClient={aiExpenseClient} analyticsClient={analyticsClient} feedbackClient={feedbackClient} receiptClient={receiptClient} />
