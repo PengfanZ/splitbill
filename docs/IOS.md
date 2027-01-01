@@ -1,4 +1,4 @@
-# Tally for iPhone · Phase 4
+# Tally for iPhone · Phase 5
 
 This preview runs the existing React app inside Capacitor 8. The Xcode project
 uses Swift Package Manager, a provisional bundle identifier
@@ -142,3 +142,50 @@ On a simulator or phone with the software keyboard enabled, check the name
 dialog, the bottom sheet with the amount field focused, and the Save button.
 Rotate the phone and repeat in dark mode and Simplified Chinese. Check the
 same flows on the web before changing shared layout rules.
+
+## Prepare an internal beta
+
+The iOS workflow creates an unsigned Release archive for a generic iOS device
+and checks its contents before adding any simulator drivers. This runs without
+signing credentials. CI does not upload the archive or invite testers.
+
+To reproduce the check on a Mac with Xcode, start from a clean checkout,
+install dependencies, and choose the pairing **before** syncing. For an offline
+beta leave all five iOS settings unset. For a connected test use only a preview
+project and the matching preview web address.
+
+```sh
+npm run ios:sync
+work=$(mktemp -d)
+xcodebuild -project ios/App/App.xcodeproj -scheme App \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath "$work/Tally.xcarchive" CODE_SIGNING_ALLOWED=NO archive
+python3 ios/check-release.py "$work/Tally.xcarchive/Products/Applications/App.app"
+```
+
+### Before distributing a build
+
+1. Confirm the Apple developer team, registered bundle ID and App Store Connect
+   record. Keep the Capacitor app ID and both Xcode configurations aligned.
+   Changing the ID gives the app a new container. Use the same ID to test
+   upgrades. Set the release version and a new build number for each upload.
+2. Review the archive privacy report and [Apple’s privacy questionnaire](https://developer.apple.com/app-store/app-privacy-details/)
+   for the selected features and SDKs. The app manifest covers tracking and
+   native required-reason APIs. It leaves the data collection section out.
+   Confirm data categories, retention and identity linkage for the actual
+   build before distribution. Check Live storage, exchange-rate
+   requests, AI processing and provider retention separately. The app manifest
+   alone cannot verify server behavior or complete the questionnaire.
+3. Select the team locally in Xcode. With automatic signing enabled, archive
+   for a generic iOS device using Product → Archive. Run the bundle check above
+   against the signed archive and validate in Organizer. Keep signing material
+   out of Git.
+4. On a real iPhone, install over the previous build with a synthetic trip.
+   Verify the trip and cents after relaunch and in airplane mode. Check keyboard,
+   dark mode, sharing and system prompts in English and Simplified Chinese.
+   Permission prompts follow the iOS app language. With a paired build also
+   check Live edits against the preview web app and the drafting cases above.
+5. After release approval, use Organizer to upload the validated build and
+   follow [Apple’s TestFlight guide](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/).
+   Start with internal testers. Record the tested configuration and build
+   number without including keys or invite links.

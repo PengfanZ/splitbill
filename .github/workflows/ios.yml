@@ -40,6 +40,16 @@ jobs:
         run: |
           npm run test:ios
           git diff --exit-code -- ios/App/CapApp-SPM/Package.swift
+      - name: Verify an unsigned Release archive before adding simulator drivers
+        run: |
+          python3 ios/test-release.py
+          archive="$RUNNER_TEMP/Tally.xcarchive"
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$archive" -derivedDataPath "$RUNNER_TEMP/Tally" \
+            CODE_SIGNING_ALLOWED=NO archive
+          app="$archive/Products/Applications/App.app"
+          python3 ios/check-release.py "$app"
       - name: Build for an available iPhone simulator
         run: |
           xcodebuild -version

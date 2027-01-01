@@ -1,0 +1,3 @@
+"NSMicrophoneUsageDescription" = "Record a spoken expense when you tap Start recording. Tally sends the recording for AI drafting.";
+"NSCameraUsageDescription" = "Take a receipt photo for Tally to send for AI itemization.";
+"NSPhotoLibraryAddUsageDescription" = "Save a summary image to Photos when you choose Save Image.";
