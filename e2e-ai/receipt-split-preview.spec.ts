@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import path from 'node:path'
+import { expectPhoneSizedFields } from '../e2e/textFields'
 
 const aiPreviewURL = 'http://127.0.0.1:4184'
 
@@ -84,6 +85,7 @@ test('scans, reviews, assigns, and saves a receipt on mobile', async ({ page }) 
   expect(requestId).toMatch(/^[a-f0-9-]{36}$/)
   expect(diagnostics[0]).toEqual({ p_request_id: requestId, p_outcome: 'success', p_elapsed_ms: expect.any(Number), p_status: 200 })
   await expect(page.getByLabel('Ramen amount')).toHaveValue('20.00')
+  await expectPhoneSizedFields(page, 7)
   await page.getByRole('button', { name: 'Assign dishes' }).click()
   await expect(page.getByText('Dish 1 of 2')).toBeVisible()
   await page.getByRole('button', { name: 'Assign Ramen to Preview Tester' }).click()
@@ -93,6 +95,7 @@ test('scans, reviews, assigns, and saves a receipt on mobile', async ({ page }) 
   await page.getByRole('button', { name: 'Review split' }).click()
 
   await expect(page.getByLabel('Expense name')).toHaveValue('Bao Button')
+  await expectPhoneSizedFields(page, 2)
   await expect(page.getByText('$34.56')).toBeVisible()
   await page.getByRole('button', { name: 'Add receipt expense' }).click()
   await expect(page.getByText('Bao Button', { exact: true })).toBeVisible()
@@ -215,6 +218,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
     await expect(page.getByText('Review the receipt')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Currency, JPY. Change currency' })).toBeVisible()
     await expect(page.getByText('= $100.00')).toBeVisible()
+    if (viewport.width < 720) await expectPhoneSizedFields(page, 7)
     await expectNothingCutOff(page)
     if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/receipt-${viewport.width}.png`, animations: 'disabled' })
     await page.getByRole('button', { name: 'Assign dishes' }).click()
@@ -249,6 +253,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 
     await page.getByRole('button', { name: 'Currency, USD. Change currency' }).click()
     await page.getByRole('option', { name: 'Japanese yen' }).click()
     await page.getByLabel('Expense description').fill('I paid 16174 yen for ramen and 1617.4 yen for tea with Maya')
+    if (viewport.width < 720) await expectPhoneSizedFields(page, 1)
     await expectNothingCutOff(page)
     if (process.env.TALLY_CAPTURE_CURRENCY_UX) await page.screenshot({ path: `${process.env.TALLY_CAPTURE_CURRENCY_UX}/describe-${viewport.width}.png`, animations: 'disabled' })
     await page.getByRole('button', { name: /Create draft/ }).click()

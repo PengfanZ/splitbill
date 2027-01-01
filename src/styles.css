@@ -963,7 +963,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .confirm-dialog .modal-actions { width: 100%; }
 
 .mobile-menu { position: fixed; left: 13px; top: 11px; z-index: 21; background: transparent; place-items: center; }
-.backdrop { position: fixed; inset: 0; z-index: 29; background: var(--backdrop); border: 0; }
+.backdrop { position: fixed; inset: 0; z-index: 29; background: var(--backdrop); border: 0; transition: opacity .25s ease; }
 html[data-theme='dark'] .group-icon.green { background: #20362a; color: #7cd0a5; }
 html[data-theme='dark'] .group-icon.blue { background: #20323a; color: #86bbcc; }
 html[data-theme='dark'] .group-icon.yellow { background: #3b311f; color: #e5c46f; }
@@ -994,6 +994,16 @@ html[data-theme='dark'] .fresh-illustration i:nth-of-type(3) { background: #9f82
   .dashboard { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 
+/* iPhones zoom in on a tapped text field smaller than 16px and stay zoomed in, which also turns swiping off.
+   Covers every width where swiping works. :root outranks the sizes set for each form; amounts are already bigger. */
+@media (max-width: 920px) {
+  :root input:not(.modal-amount input), :root textarea { font-size: 16px; }
+  /* Room for amounts such as 1234.56 at that size. */
+  .share-input { width: 116px; }
+  .receipt-money-input i { padding-left: 7px; }
+  .receipt-money-input input { padding: 0 6px 0 3px; }
+}
+
 @media (max-width: 520px) {
   .equal-member-list { grid-template-columns: 1fr; }
   .expense-entry-tabs button { gap: 5px; padding-inline: 5px; font-size: 12px; }
@@ -1004,11 +1014,11 @@ html[data-theme='dark'] .fresh-illustration i:nth-of-type(3) { background: #9f82
   .receipt-error .button { grid-column: 1 / -1; }
   .receipt-reconciliation-issue { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .receipt-reconciliation-issue .button { grid-column: 2; width: 100%; white-space: normal; }
-  .receipt-line-main { grid-template-columns: 26px minmax(90px, 1fr) 98px 28px; gap: 4px; padding-inline: 6px; }
+  .receipt-line-main { grid-template-columns: 26px minmax(64px, 1fr) 108px 28px; gap: 4px; padding-inline: 6px; }
   .receipt-line-index { width: 26px; height: 26px; }
-  .receipt-line-main > input { padding-inline: 7px; font-size: 12px; }
+  .receipt-line-main > input { padding-inline: 5px; }
   .receipt-line-details { margin-left: 37px; }
-  .receipt-charge-list label, .receipt-totals label, .receipt-total-row, .receipt-totals p { grid-template-columns: minmax(0, 1fr) 105px; }
+  .receipt-charge-list label, .receipt-totals label, .receipt-total-row, .receipt-totals p { grid-template-columns: minmax(0, 1fr) 124px; }
   .receipt-charge-methods > label { grid-template-columns: 1fr; gap: 7px; }
   .receipt-member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 222px; }
   .receipt-member-grid button { min-width: 0; }
@@ -1032,6 +1042,10 @@ html[data-theme='dark'] .fresh-illustration i:nth-of-type(3) { background: #9f82
   .modal { max-height: calc(100dvh - 24px); padding: 20px; }
   .modal-header { margin-bottom: 18px; }
   .modal-header h2 { font-size: 25px; line-height: 1.08; }
+  /* The header reaches the sheet's edges so that all of its top can be dragged. */
+  .modal--draggable { transition: transform .2s ease; }
+  .modal--draggable .modal-header { position: relative; margin: -20px -20px 0; padding: 26px 20px 18px; }
+  .modal--draggable .modal-header::before { content: ''; position: absolute; top: 9px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: 2px; background: var(--control-border); }
   .modal form { gap: 14px; }
   .ai-expense-composer { gap: 14px; }
   .modal input { height: 44px; }

@@ -78,6 +78,7 @@ export function ShareActivityMenu({ groupName, live = false, onClose, onCollabor
       title={t('shareMenu.title')}
       description={t('shareMenu.description', { name: groupName })}
       onClose={onClose}
+      dragToClose
       size="wide"
       bodyClassName="share-menu-body"
     >

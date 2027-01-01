@@ -16,7 +16,7 @@ export function LiveActivityQrModal({ groupName, url, activityCode, onClose, onC
   const codeSuffix = activityCode ? ` · ${activityCode}` : ''
   const qrLabel = t('qr.codeLabel', { name: groupName })
   return (
-    <ModalShell eyebrow={t('qr.liveEyebrow', { code: codeSuffix })} title={t('qr.scanJoin', { name: groupName })} onClose={onClose}>
+    <ModalShell eyebrow={t('qr.liveEyebrow', { code: codeSuffix })} title={t('qr.scanJoin', { name: groupName })} onClose={onClose} dragToClose>
       <div className="qr-share">
         <div className="qr-code" aria-label={qrLabel}>
           <QRCodeSVG

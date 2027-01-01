@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setScreenWidth, swipe, touch } from '../test/touch'
 import { ModalShell } from './Dialog'
 
 function DialogHarness() {
@@ -92,5 +93,88 @@ describe('ModalShell', () => {
     expect(dialog).toHaveFocus()
     fireEvent.mouseDown(container.querySelector('.modal-backdrop')!)
     expect(dialog).toBeVisible()
+  })
+})
+
+describe('dragging a bottom sheet closed', () => {
+  let restoreScreen: () => void
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    restoreScreen = setScreenWidth(390)
+  })
+  afterEach(() => {
+    restoreScreen()
+    vi.useRealTimers()
+  })
+
+  function setup({ dragToClose = true, onClose }: { dragToClose?: boolean; onClose?: () => void }) {
+    render(<ModalShell title="Share activity" onClose={onClose} dragToClose={dragToClose}><p>Choices</p></ModalShell>)
+    const sheet = screen.getByRole('dialog')
+    Object.defineProperty(sheet, 'offsetHeight', { value: 600 })
+    return { sheet, title: screen.getByRole('heading', { name: 'Share activity' }) }
+  }
+  const drag = (title: Element, distance: number) => swipe(title, { x: 200, y: 200 }, { x: 200, y: 200 + distance })
+
+  it('follows the finger, then slides out and closes', () => {
+    const onClose = vi.fn()
+    const { sheet, title } = setup({ onClose })
+
+    touch(title, 'touchstart', [{ x: 200, y: 200 }])
+    touch(title, 'touchmove', [{ x: 200, y: 215 }], { at: 100 })
+    touch(title, 'touchmove', [{ x: 200, y: 465 }], { at: 1000 })
+    expect(sheet.style.transform).toBe('translateY(250px)')
+    touch(title, 'touchend', [], { at: 2000 })
+    expect(sheet.style.transform).toBe('translateY(calc(100% + 24px))')
+    expect(onClose).not.toHaveBeenCalled()
+
+    // It is already on its way out, so it can't be caught again.
+    drag(title, 50)
+    expect(sheet.style.transform).toBe('translateY(calc(100% + 24px))')
+    vi.runAllTimers()
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('returns after a short drag and ignores drags up', () => {
+    const onClose = vi.fn()
+    const { sheet, title } = setup({ onClose })
+    drag(title, 100)
+    expect(sheet.style.cssText).toBe('')
+    drag(title, -150)
+    vi.runAllTimers()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('leaves the content free to scroll', () => {
+    const onClose = vi.fn()
+    setup({ onClose })
+    drag(screen.getByText('Choices'), 400)
+    vi.runAllTimers()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('keeps forms open, so nothing typed is lost', () => {
+    const onClose = vi.fn()
+    const { sheet, title } = setup({ onClose, dragToClose: false })
+    drag(title, 400)
+    vi.runAllTimers()
+    expect(sheet).not.toHaveClass('modal--draggable')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('stays when it can not be closed', () => {
+    const { sheet, title } = setup({})
+    drag(title, 400)
+    expect(sheet.style.cssText).toBe('')
+  })
+
+  it('stays on wide screens, where dialogs are not sheets', () => {
+    restoreScreen()
+    restoreScreen = setScreenWidth(1280)
+    const onClose = vi.fn()
+    const { title } = setup({ onClose })
+    drag(title, 400)
+    vi.runAllTimers()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })
