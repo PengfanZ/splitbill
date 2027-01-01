@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ActivityGroup, Member } from '../../domain/models'
@@ -478,10 +478,13 @@ describe('receipt split flow', () => {
 
 it('does not upload a cancelled or dismissed iPhone photo, then accepts a new selection', async () => {
   const user = userEvent.setup()
-  let resolve!: (photo: { dataUrl: string; width: number; height: number }) => void
-  const image = { dataUrl: 'data:image/jpeg;base64,QQ==', width: 1, height: 1 }
+  const imageA = { dataUrl: 'data:image/jpeg;base64,QQ==', width: 1, height: 1 }
+  const imageB = { dataUrl: 'data:image/jpeg;base64,Qg==', width: 2, height: 2 }
+  let resolveA!: (photo: typeof imageA) => void
+  let resolveB!: (photo: typeof imageB) => void
   const pickPhoto = vi.fn().mockResolvedValueOnce(null)
-    .mockImplementationOnce(() => new Promise(done => { resolve = done })).mockResolvedValue(image)
+    .mockImplementationOnce(() => new Promise(done => { resolveA = done }))
+    .mockImplementationOnce(() => new Promise(done => { resolveB = done }))
   installDeviceEntry({ ai: null, receipt: null, pickPhoto })
   try {
     const { parse, onSave } = renderFlow()
@@ -490,11 +493,16 @@ it('does not upload a cancelled or dismissed iPhone photo, then accepts a new se
     expect(parse).not.toHaveBeenCalled()
     await choose()
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    resolve(image)
     await choose()
-    await screen.findByText('Review the receipt')
+    expect(pickPhoto).toHaveBeenCalledTimes(3)
+    await act(async () => { resolveA(imageA) })
+    expect(parse).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toBeVisible()
+    await act(async () => { resolveB(imageB) })
+    expect(await screen.findByText('Review the receipt')).toBeVisible()
     expect(pickPhoto).toHaveBeenCalledWith('library', 'en')
     expect(parse).toHaveBeenCalledOnce()
+    expect(parse).toHaveBeenCalledWith(expect.objectContaining({ image: imageB }))
     expect(onSave).not.toHaveBeenCalled()
   } finally {
     installDeviceEntry(undefined)
@@ -510,8 +518,7 @@ it('ignores a late success or failure from a cancelled receipt request', async (
     }))
     const user = await uploadReceipt(container)
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    settle()
-    await Promise.resolve()
+    await act(async () => { settle() })
     expect(screen.queryByRole('alert')).toBeNull()
     expect(screen.getByText('Add a clear receipt photo')).toBeVisible()
   }
